@@ -7,7 +7,6 @@ const PORT = process.env.PORT || 3000;
 const urlCache = new Map();
 const COOKIE_PATH = '/tmp/cookies.txt';
 
-// Render Environment'tan gelen YouTube çerezini dosyaya yaz
 if (process.env.YT_COOKIES) {
   fs.writeFileSync(COOKIE_PATH, process.env.YT_COOKIES, 'utf8');
   console.log('YouTube cerezleri yuklendi.');
@@ -77,24 +76,37 @@ async function getAudioUrl(videoId) {
   const cached = urlCache.get(videoId);
   if (cached && cached.exp > Date.now()) return cached.url;
 
-  const args = [
-    '--js-runtimes', 'node',
-    '--remote-components', 'ejs:github',
-    '-f', 'bestaudio[ext=m4a]/bestaudio/best',
-    '-g',
-    '--no-playlist',
-    '--no-warnings'
+  const hasCookies = fs.existsSync(COOKIE_PATH);
+  const attempts = [
+    ['--extractor-args', 'youtube:player_client=tv', ...(hasCookies ? ['--cookies', COOKIE_PATH] : [])],
+    ['--extractor-args', 'youtube:player_client=web_safari', ...(hasCookies ? ['--cookies', COOKIE_PATH] : [])],
+    ['--extractor-args', 'youtube:player_client=android_vr']
   ];
-  if (fs.existsSync(COOKIE_PATH)) {
-    args.push('--cookies', COOKIE_PATH);
-  }
-  args.push(`https://www.youtube.com/watch?v=${videoId}`);
 
-  const out = await runYtDlp(args);
-  const directUrl = out.trim().split('\n')[0];
-  if (!directUrl) throw new Error('Ses adresi alinamadi');
-  urlCache.set(videoId, { url: directUrl, exp: Date.now() + 1000 * 60 * 45 });
-  return directUrl;
+  let lastErr;
+  for (const extra of attempts) {
+    try {
+      const args = [
+        '--js-runtimes', 'node',
+        '--remote-components', 'ejs:github',
+        ...extra,
+        '-f', 'bestaudio/best',
+        '-g',
+        '--no-playlist',
+        '--no-warnings',
+        `https://www.youtube.com/watch?v=${videoId}`
+      ];
+      const out = await runYtDlp(args);
+      const directUrl = out.trim().split('\n')[0];
+      if (directUrl && directUrl.startsWith('http')) {
+        urlCache.set(videoId, { url: directUrl, exp: Date.now() + 1000 * 60 * 45 });
+        return directUrl;
+      }
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('Ses adresi alinamadi');
 }
 
 const server = http.createServer(async (req, res) => {
