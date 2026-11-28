@@ -1,9 +1,17 @@
 const http = require('http');
+const fs = require('fs');
 const { execFile } = require('child_process');
 const { URL } = require('url');
 
 const PORT = process.env.PORT || 3000;
 const urlCache = new Map();
+const COOKIE_PATH = '/tmp/cookies.txt';
+
+// Render Environment'tan gelen YouTube çerezini dosyaya yaz
+if (process.env.YT_COOKIES) {
+  fs.writeFileSync(COOKIE_PATH, process.env.YT_COOKIES, 'utf8');
+  console.log('YouTube cerezleri yuklendi.');
+}
 
 function setCORS(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -12,7 +20,6 @@ function setCORS(res) {
   res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
 }
 
-// 1) Çok Hızlı YouTube Araması (yt-dlp kullanmadan ~300ms)
 async function fastSearch(query) {
   const res = await fetch('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
     method: 'POST',
@@ -66,19 +73,22 @@ function runYtDlp(args) {
   });
 }
 
-// 2) Bulut engelini aşan ses linki çekici
 async function getAudioUrl(videoId) {
   const cached = urlCache.get(videoId);
   if (cached && cached.exp > Date.now()) return cached.url;
 
-  const out = await runYtDlp([
-    '--extractor-args', 'youtube:player_client=ios,android_vr',
+  const args = [
     '-f', 'bestaudio[ext=m4a]/bestaudio',
     '-g',
     '--no-playlist',
-    '--no-warnings',
-    `https://www.youtube.com/watch?v=${videoId}`
-  ]);
+    '--no-warnings'
+  ];
+  if (fs.existsSync(COOKIE_PATH)) {
+    args.push('--cookies', COOKIE_PATH);
+  }
+  args.push(`https://www.youtube.com/watch?v=${videoId}`);
+
+  const out = await runYtDlp(args);
   const directUrl = out.trim().split('\n')[0];
   if (!directUrl) throw new Error('Ses adresi alinamadi');
   urlCache.set(videoId, { url: directUrl, exp: Date.now() + 1000 * 60 * 45 });
