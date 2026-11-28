@@ -78,7 +78,9 @@ async function getAudioUrl(videoId) {
   if (cached && cached.exp > Date.now()) return cached.url;
 
   const args = [
-    '-f', 'bestaudio[ext=m4a]/bestaudio',
+    '--js-runtimes', 'node',
+    '--remote-components', 'ejs:github',
+    '-f', 'bestaudio[ext=m4a]/bestaudio/best',
     '-g',
     '--no-playlist',
     '--no-warnings'
