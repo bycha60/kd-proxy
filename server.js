@@ -9,8 +9,22 @@ const COOKIE_PATH = '/tmp/cookies.txt';
 
 if (process.env.YT_COOKIES) {
   fs.writeFileSync(COOKIE_PATH, process.env.YT_COOKIES, 'utf8');
-  console.log('YouTube cerezleri yuklendi.');
 }
+
+// YouTube ses akışı için yedekli köprüler (Render IP engelini aşar)
+const PIPED_APIS = [
+  'https://pipedapi.kavin.rocks',
+  'https://api.piped.private.coffee',
+  'https://pipedapi.adminforge.de',
+  'https://pipedapi.leptons.xyz'
+];
+
+const INVIDIOUS_APIS = [
+  'https://inv.nadeko.net',
+  'https://invidious.nerdvpn.de',
+  'https://yt.artemislena.eu',
+  'https://invidious.jing.rocks'
+];
 
 function setCORS(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -19,6 +33,7 @@ function setCORS(res) {
   res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges');
 }
 
+// 1) Hızlı YouTube Araması
 async function fastSearch(query) {
   const res = await fetch('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', {
     method: 'POST',
@@ -63,6 +78,47 @@ async function fastSearch(query) {
   return items;
 }
 
+// 2) Piped / Invidious üzerinden iOS uyumlu (m4a) ses linki çek
+async function getFromPiped(videoId) {
+  for (const base of PIPED_APIS) {
+    try {
+      const r = await fetch(`${base}/streams/${videoId}`, {
+        signal: AbortSignal.timeout(5000),
+        headers: { 'User-Agent': 'Mozilla/5.0' }
+      });
+      if (!r.ok) continue;
+      const d = await r.json();
+      const streams = d.audioStreams || [];
+      const m4a = streams
+        .filter(s => (s.mimeType || '').includes('mp4') || (s.format || '').toLowerCase() === 'm4a')
+        .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))[0];
+      const pick = m4a || streams[0];
+      if (pick && pick.url) return { url: pick.url, type: pick.mimeType || 'audio/mp4' };
+    } catch (e) {}
+  }
+  return null;
+}
+
+async function getFromInvidious(videoId) {
+  for (const base of INVIDIOUS_APIS) {
+    try {
+      const r = await fetch(`${base}/api/v1/videos/${videoId}`, {
+        signal: AbortSignal.timeout(5000),
+        headers: { 'User-Agent': 'Mozilla/5.0' }
+      });
+      if (!r.ok) continue;
+      const d = await r.json();
+      const fmts = (d.adaptiveFormats || []).filter(f => (f.type || '').startsWith('audio/'));
+      const m4a = fmts
+        .filter(f => f.type.includes('mp4'))
+        .sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0))[0];
+      const pick = m4a || fmts[0];
+      if (pick && pick.url) return { url: pick.url, type: pick.type.split(';')[0] || 'audio/mp4' };
+    } catch (e) {}
+  }
+  return null;
+}
+
 function runYtDlp(args) {
   return new Promise((resolve, reject) => {
     execFile('yt-dlp', args, { maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
@@ -72,41 +128,34 @@ function runYtDlp(args) {
   });
 }
 
-async function getAudioUrl(videoId) {
+async function getAudioInfo(videoId) {
   const cached = urlCache.get(videoId);
-  if (cached && cached.exp > Date.now()) return cached.url;
+  if (cached && cached.exp > Date.now()) return cached;
 
-  const hasCookies = fs.existsSync(COOKIE_PATH);
-  const attempts = [
-    ['--extractor-args', 'youtube:player_client=tv', ...(hasCookies ? ['--cookies', COOKIE_PATH] : [])],
-    ['--extractor-args', 'youtube:player_client=web_safari', ...(hasCookies ? ['--cookies', COOKIE_PATH] : [])],
-    ['--extractor-args', 'youtube:player_client=android_vr']
-  ];
+  // Önce Piped, sonra Invidious dene
+  let info = await getFromPiped(videoId);
+  if (!info) info = await getFromInvidious(videoId);
 
-  let lastErr;
-  for (const extra of attempts) {
-    try {
-      const args = [
-        '--js-runtimes', 'node',
-        '--remote-components', 'ejs:github',
-        ...extra,
-        '-f', 'bestaudio/best',
-        '-g',
-        '--no-playlist',
-        '--no-warnings',
-        `https://www.youtube.com/watch?v=${videoId}`
-      ];
-      const out = await runYtDlp(args);
-      const directUrl = out.trim().split('\n')[0];
-      if (directUrl && directUrl.startsWith('http')) {
-        urlCache.set(videoId, { url: directUrl, exp: Date.now() + 1000 * 60 * 45 });
-        return directUrl;
-      }
-    } catch (e) {
-      lastErr = e;
-    }
+  // Yedek olarak yt-dlp dene
+  if (!info) {
+    const args = [
+      '--js-runtimes', 'node',
+      '-f', 'bestaudio[ext=m4a]/bestaudio/best',
+      '-g',
+      '--no-playlist',
+      '--no-warnings'
+    ];
+    if (fs.existsSync(COOKIE_PATH)) args.push('--cookies', COOKIE_PATH);
+    args.push(`https://www.youtube.com/watch?v=${videoId}`);
+    const out = await runYtDlp(args);
+    const directUrl = out.trim().split('\n')[0];
+    if (!directUrl || !directUrl.startsWith('http')) throw new Error('Ses adresi alinamadi');
+    info = { url: directUrl, type: 'audio/mp4' };
   }
-  throw lastErr || new Error('Ses adresi alinamadi');
+
+  const entry = { url: info.url, type: info.type, exp: Date.now() + 1000 * 60 * 30 };
+  urlCache.set(videoId, entry);
+  return entry;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -134,13 +183,13 @@ const server = http.createServer(async (req, res) => {
     const id = u.searchParams.get('id');
     if (!id) { res.writeHead(400); return res.end('id gerekli'); }
     try {
-      const audioUrl = await getAudioUrl(id);
-      const headers = {};
+      const info = await getAudioInfo(id);
+      const headers = { 'User-Agent': 'Mozilla/5.0' };
       if (req.headers.range) headers.Range = req.headers.range;
 
-      const upstream = await fetch(audioUrl, { headers });
+      const upstream = await fetch(info.url, { headers });
       const resHeaders = {
-        'Content-Type': upstream.headers.get('content-type') || 'audio/mp4',
+        'Content-Type': upstream.headers.get('content-type') || info.type || 'audio/mp4',
         'Accept-Ranges': 'bytes'
       };
       if (upstream.headers.get('content-length')) resHeaders['Content-Length'] = upstream.headers.get('content-length');
@@ -163,7 +212,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   res.writeHead(200);
-  res.end('KD Player Proxy Aktif');
+  res.end('KD Player YouTube Proxy Aktif');
 });
 
 server.listen(PORT, '0.0.0.0', () => {
