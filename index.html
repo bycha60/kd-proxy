@@ -267,6 +267,11 @@ svg.f{fill:currentColor}
 @keyframes eqb{from{height:5px}to{height:20px}}
 @keyframes float{50%{transform:translateY(-8px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
+/* YouTube oynatıcı kutusu (orijinal video doğrudan YouTube'dan çalar) */
+#ytbox{position:fixed;left:-9999px;top:0;width:240px;height:135px;z-index:4;border-radius:18px;overflow:hidden;background:#000;box-shadow:0 28px 60px -18px #000000e6,0 0 0 1px #ffffff14;transition:opacity .2s}
+#ytbox.hide{opacity:0;pointer-events:none}
+#ytbox.mini{border-radius:8px;pointer-events:none;box-shadow:none}
+#ytbox iframe{width:100%;height:100%;border:0;display:block}
 </style>
 </head>
 <body>
@@ -377,6 +382,7 @@ svg.f{fill:currentColor}
 </section>
 
 <div id="sheet" data-a="closeSheet"><div class="sh" id="sh"></div></div>
+<div id="ytbox" class="hide"><div id="ytp"></div></div>
 <div id="toast"></div>
 <input type="file" id="fi" multiple accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.opus,.aac" hidden>
 
@@ -427,9 +433,149 @@ const save=()=>localStorage.kdp=JSON.stringify(S);
 
 let L=[],byId={},cur=null,query='',url=null;
 let activeTab='local',ytList=[],ytTimer=null;
-const A=new Audio();
-A.crossOrigin='anonymous';
-A.preload='auto';
+/* Ses: yerel dosyalar <audio> ile, YouTube şarkıları YouTube'un kendi oynatıcısıyla.
+   A nesnesi ikisini tek bir arayüzde birleştirir; kodun geri kalanı farkı bilmez. */
+const AE=new Audio();
+AE.crossOrigin='anonymous';
+AE.preload='auto';
+let ytMode=false;
+const YT_={player:null,ready:null,paused:true,rate:1,vid:null,song:null,timer:null,chk:null,meta:false};
+const A={
+  _ls:{},onplay:null,onpause:null,onended:null,onloadedmetadata:null,ontimeupdate:null,
+  get paused(){return ytMode?YT_.paused:AE.paused},
+  get currentTime(){return ytMode?(YT_.player?.getCurrentTime?.()||0):AE.currentTime},
+  set currentTime(v){if(ytMode){try{YT_.player.seekTo(v,true)}catch(e){}}else AE.currentTime=v},
+  get duration(){return ytMode?(YT_.player?.getDuration?.()||NaN):AE.duration},
+  get playbackRate(){return ytMode?YT_.rate:AE.playbackRate},
+  set playbackRate(v){AE.playbackRate=v;if(ytMode)ytSetRate(v)},
+  set preservesPitch(v){AE.preservesPitch=v},
+  set mozPreservesPitch(v){AE.mozPreservesPitch=v},
+  set webkitPreservesPitch(v){AE.webkitPreservesPitch=v},
+  get src(){return ytMode?'youtube:'+YT_.vid:AE.src},
+  set src(v){ytLeave();AE.src=v},
+  get crossOrigin(){return AE.crossOrigin},
+  set crossOrigin(v){AE.crossOrigin=v},
+  load(){if(!ytMode)AE.load()},
+  play(){if(ytMode){try{YT_.player.playVideo()}catch(e){}return Promise.resolve()}return AE.play()},
+  pause(){if(ytMode){try{YT_.player.pauseVideo()}catch(e){}}else AE.pause()},
+  removeAttribute(n){ytLeave();AE.removeAttribute(n)},
+  addEventListener(t,f){(this._ls[t]||=[]).push(f)}
+};
+function fireA(t){const h=A['on'+t];if(h)h();(A._ls[t]||[]).forEach(f=>f())}
+['play','pause','ended','loadedmetadata','timeupdate','error'].forEach(t=>AE.addEventListener(t,()=>{if(!ytMode)fireA(t)}));
+
+function ytReady(){
+  if(YT_.ready)return YT_.ready;
+  YT_.ready=new Promise((res,rej)=>{
+    const make=()=>{
+      YT_.player=new YT.Player('ytp',{
+        width:'100%',height:'100%',
+        playerVars:{playsinline:1,rel:0,modestbranding:1,iv_load_policy:3,fs:0,origin:location.origin},
+        events:{
+          onReady:()=>res(YT_.player),
+          onStateChange:ytState,
+          onError:ytError
+        }
+      });
+    };
+    if(window.YT&&YT.Player)return make();
+    window.onYouTubeIframeAPIReady=make;
+    const sc=document.createElement('script');
+    sc.src='https://www.youtube.com/iframe_api';
+    sc.onerror=()=>{YT_.ready=null;rej(new Error('YouTube oynatıcısı yüklenemedi'))};
+    document.head.appendChild(sc);
+  });
+  return YT_.ready;
+}
+function ytTick(on){
+  clearInterval(YT_.timer);
+  if(on)YT_.timer=setInterval(()=>fireA('timeupdate'),250);
+}
+function ytState(e){
+  if(!ytMode)return;
+  const st=e.data;
+  if(st===1){
+    clearTimeout(YT_.chk);
+    if(!YT_.meta){YT_.meta=true;ytSetRate(calcRate());fireA('loadedmetadata')}
+    if(YT_.paused){YT_.paused=false;fireA('play')}
+    ytTick(true);
+  }else if(st===2){
+    if(!YT_.paused){YT_.paused=true;fireA('pause')}
+    ytTick(false);
+  }else if(st===0){
+    YT_.paused=true;ytTick(false);fireA('pause');fireA('ended');
+  }else if(st===-1){
+    YT_.meta=false;
+  }
+}
+function ytError(e){
+  if(!ytMode)return;
+  const s=YT_.song,code=e.data;
+  clearTimeout(YT_.chk);
+  if((code===101||code===150||code===5)&&s){
+    // Video sahibi başka sitelerde oynatmayı kapatmış: sunucu üzerinden dene
+    toast('Bu video burada açılamıyor, sunucudan deneniyor...');
+    ytLeave();
+    A.crossOrigin='anonymous';
+    A.src=ytStreamUrl(s);
+    A.load();applyFX();
+    A.play().catch(()=>{});
+    return;
+  }
+  toast(code===100?'Video kaldırılmış veya gizli':'Video açılamadı, başka sonuç dene');
+}
+function ytSetRate(r){
+  if(!YT_.player?.getAvailablePlaybackRates)return;
+  const rates=YT_.player.getAvailablePlaybackRates()||[1];
+  const best=rates.reduce((a,b)=>Math.abs(b-r)<Math.abs(a-r)?b:a,1);
+  YT_.rate=best;
+  try{YT_.player.setPlaybackRate(best)}catch(e){}
+}
+function ytLeave(){
+  if(!ytMode)return;
+  ytMode=false;
+  clearTimeout(YT_.chk);ytTick(false);
+  try{YT_.player.stopVideo()}catch(e){}
+  YT_.paused=true;
+  ytPlace();
+}
+async function ytPlay(s,id){
+  try{await ytReady()}catch(e){toast(e.message);return}
+  if(cur!==id)return;
+  AE.pause();
+  ytMode=true;YT_.vid=s.ytId;YT_.song=s;YT_.meta=false;YT_.paused=true;
+  ytPlace();
+  YT_.player.loadVideoById(s.ytId);
+  clearTimeout(YT_.chk);
+  // iPhone ilk seferde dokunmadan başlatmaya izin vermeyebilir
+  YT_.chk=setTimeout(()=>{
+    if(cur!==id||!ytMode)return;
+    const st=YT_.player.getPlayerState?.();
+    if(st!==1&&st!==3){
+      if(!$('#np').classList.contains('open'))A_.openNP();
+      toast('Videodaki ▶ düğmesine bir kez dokun');
+    }
+  },2500);
+}
+/* YouTube kutusunu kapağın (veya mini oynatıcının) üstüne yerleştir */
+function ytPlace(){
+  const b=$('#ytbox');
+  if(!ytMode){b.className='hide';b.style.left='-9999px';return}
+  const np=$('#np'),open=np.classList.contains('open');
+  const t=open?$('#np .cover'):$('#mini .m-art');
+  const r=t?.getBoundingClientRect();
+  if(!r||!r.width||np.classList.contains('dragging')){b.className='hide';return}
+  let x=r.left,y=r.top,w=r.width,h=r.height;
+  if(open){h=w*9/16;y=r.top+(r.height-h)/2}
+  Object.assign(b.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+  b.className=open?'':'mini';
+}
+let ytPlaceT;
+function ytPlaceSoon(){$('#ytbox').classList.add('hide');clearTimeout(ytPlaceT);ytPlaceT=setTimeout(ytPlace,460)}
+new MutationObserver(ytPlaceSoon).observe($('#np'),{attributes:true,attributeFilter:['class']});
+addEventListener('resize',ytPlaceSoon);
+// Oynatıcıyı önceden yükle ki ilk dokunuşta hazır olsun
+setTimeout(()=>ytReady().catch(()=>{}),800);
 
 function getEffFX(){
   const e={};
@@ -464,7 +610,7 @@ function makeIR(c,dur=2.4,decay=2.2){
 function initAudio(){
   if(ctx)return;
   ctx=new(window.AudioContext||window.webkitAudioContext)();
-  let p=ctx.createMediaElementSource(A);
+  let p=ctx.createMediaElementSource(AE);
   HZ.forEach((f,i)=>{
     const n=ctx.createBiquadFilter();
     n.type=i==0?'lowshelf':i==9?'highshelf':'peaking';
@@ -663,7 +809,7 @@ function renderYT(){
   const el=$('#list');
   el.className='';
   if(!ytList.length){
-    el.innerHTML=`<div class="empty">${ic('search')}<h3>YouTube’da Ara</h3><p>Yukarıya şarkı veya sanatçı adı yaz; Speed, Pitch, Reverb ve 10 bantlı EQ doğrudan uygulanır.</p></div>`;
+    el.innerHTML=`<div class="empty">${ic('search')}<h3>YouTube’da Ara</h3><p>Yukarıya şarkı veya sanatçı adı yaz; seçtiğin video doğrudan YouTube’dan çalar. (YouTube şarkılarında sadece Speed çalışır; EQ, Pitch ve Reverb yerel dosyalar içindir.)</p></div>`;
     return;
   }
   el.innerHTML=ytList.map((s,i)=>`<div class="row${s.id===cur?' cur':''}" data-a="row" data-id="${s.id}" style="--i:${Math.min(i,12)}"><div class="art">${artHTML(s)}<div class="eqb"><i></i><i></i><i></i></div></div><div class="rt"><b>${esc(s.title)}</b><span>${esc(s.artist)}${s.dur?' · '+fmt(s.dur):''}</span></div></div>`).join('');
@@ -696,16 +842,7 @@ async function play(id){
   if(s.isYT){
     basePeaks=pseudo(s);
     drawWaveFrame(performance.now());
-    toast('Şarkı hazırlanıyor... (ilk çalmada 10-30 sn sürebilir)');
-    A.crossOrigin='anonymous';
-    A.src=ytStreamUrl(s);
-    A.load();
-    applyFX();
-    A.play().catch(err=>{
-      if(cur!==id||err?.name==='AbortError')return;
-      toast('Çalma başlatılamadı: tekrar dokun');
-    });
-    prepareNextYT(id);
+    ytPlay(s,id);
     return;
   }
 
