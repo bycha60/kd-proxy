@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#08090c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KD Player">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>KD Player</title>
+<style>
+*{
+  box-sizing:border-box;
+  margin:0;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+  outline:none;
+}
+:root{
+  --bg:#08090c;
+  --surf:#11131a;
+  --surf2:#181b24;
+  --card:#141720;
+  --acc:#ffc107;
+  --acc-dim:#d4a006;
+  --acc-soft:rgba(255,193,7,.14);
+  --txt:#f3f4f6;
+  --mut:#8e95a5;
+  --p:0;
+  font-family:"Google Sans","Outfit","Segoe UI",system-ui,sans-serif;
+}
+html,body{height:100%;background:#000;color:var(--txt);overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;display:grid;place-items:center}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+svg.f{fill:currentColor}
+.scr{position:fixed;inset:0;max-width:480px;margin:auto;overflow:hidden}
+.sa{padding-top:env(safe-area-inset-top)}
+
+/* kitaplık + sekmeler */
+#lib{background:var(--bg);display:flex;flex-direction:column;z-index:1}
+.hd{display:flex;align-items:center;gap:10px;padding:16px 14px 10px 20px;border-bottom:1px solid #ffffff08}
+.hd .lg{width:30px;height:30px;border-radius:9px;object-fit:cover;flex:none;background:var(--surf2)}
+.hd h1{font-size:20px;font-weight:800;flex:1;letter-spacing:-.2px;color:#fff}
+.hd button{width:42px;height:42px;border-radius:50%;color:var(--mut);transition:background .2s,color .2s,transform .15s}
+.hd button:active{transform:scale(.88);background:var(--acc-soft);color:var(--acc)}
+.tabs{display:flex;gap:8px;padding:10px 20px 2px}
+.tab{flex:1;padding:10px;border-radius:14px;background:var(--surf);border:1px solid #ffffff10;font-weight:700;font-size:13.5px;color:var(--mut);transition:all .2s}
+.tab:active{transform:scale(.97)}
+.tab.on{background:var(--acc);color:#111;border-color:var(--acc)}
+.srch{display:none;margin:10px 20px 4px;padding:12px 16px;border-radius:16px;border:1px solid #ffffff14;background:var(--surf);color:#fff;font:inherit;outline:0;width:calc(100% - 40px);font-size:16px;-webkit-user-select:text;user-select:text}
+.srch.show{display:block;animation:pop .25s}
+.srch:focus{border-color:var(--acc-dim)}
+#list{flex:1;overflow:auto;padding:8px 0 115px;scrollbar-width:none}
+#list::-webkit-scrollbar{display:none}
+.row{display:flex;gap:14px;align-items:center;padding:9px 20px;cursor:pointer;transition:background .2s}
+.row:active{background:#ffffff08}
+.enter .row{animation:rin .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*30ms)}
+.art{width:54px;height:54px;border-radius:14px;overflow:hidden;position:relative;flex:none;background:var(--surf2);border:1px solid #ffffff0d}
+.art img,.art .ph{width:100%;height:100%;object-fit:cover;display:grid;place-items:center;font-weight:800;font-size:1.4em}
+.rt{min-width:0;flex:1}
+.rt b{display:block;font-size:15.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .2s}
+.rt span{display:block;font-size:13px;color:var(--mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.cur .rt b{color:var(--acc)}
+.row.cur .art{border-color:var(--acc-dim)}
+.eqb{position:absolute;inset:0;background:#00000088;display:none;align-items:flex-end;justify-content:center;gap:3px;padding-bottom:16px}
+.row.cur .eqb{display:flex}
+.eqb i{width:4px;height:6px;border-radius:2px;background:var(--acc)}
+.playing .eqb i{animation:eqb .8s ease-in-out infinite alternate}
+.eqb i:nth-child(2){animation-delay:-.4s!important}.eqb i:nth-child(3){animation-delay:-.2s!important}
+.empty{display:grid;place-items:center;text-align:center;gap:14px;padding:70px 36px;color:var(--mut)}
+.empty svg{width:64px;height:64px;color:var(--acc);opacity:.85;animation:float 3s ease-in-out infinite}
+.empty h3{color:#fff;font-size:20px}
+.btn{background:var(--acc);color:#111;font-weight:800;padding:14px 28px;border-radius:99px;transition:transform .15s,background .2s}
+.btn:active{transform:scale(.94);background:var(--acc-dim)}
+
+/* mini oynatıcı + sürüklenebilir ilerleme çubuğu */
+.mini{display:flex;align-items:center;gap:12px;background:var(--surf2);border:1px solid #ffffff12;padding:8px 10px 14px 8px;position:relative;cursor:pointer;touch-action:pan-x}
+#mini{position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));border-radius:22px;transform:translateY(160%);transition:transform .5s cubic-bezier(.3,1.2,.5,1);box-shadow:0 14px 34px -6px #000000cc;overflow:hidden}
+.has #mini{transform:none}
+.mini .art{width:48px;height:48px;border-radius:12px}
+.mt{flex:1;min-width:0;overflow:hidden}
+.mt b{display:block;font-weight:700;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt span{font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.mini button{width:42px;height:42px;border-radius:50%}
+.rb{color:var(--mut);position:relative;opacity:.8}.rb.on{color:var(--acc);opacity:1}
+.rb[data-r="2"]::after{content:"1";position:absolute;font-size:9px;font-weight:800;top:50%;left:50%;transform:translate(-50%,-50%)}
+.pl{position:absolute;left:10px;right:10px;bottom:0;height:18px;display:flex;align-items:center;cursor:pointer;touch-action:none;z-index:2}
+.pl .pl-track{position:relative;width:100%;height:4px;border-radius:99px;background:#ffffff1c;overflow:visible;transition:height .15s}
+.pl.scrubbing .pl-track{height:6px}
+.pl i{position:absolute;left:0;top:0;bottom:0;width:calc(var(--p)*100%);border-radius:99px;background:var(--acc);pointer-events:none}
+.pl .pl-thumb{position:absolute;top:50%;left:calc(var(--p)*100%);width:12px;height:12px;border-radius:50%;background:var(--acc);transform:translate(-50%,-50%) scale(.85);box-shadow:0 0 8px rgba(0,0,0,.7);transition:transform .15s;pointer-events:none}
+.pl.scrubbing .pl-thumb,.mini:hover .pl-thumb{transform:translate(-50%,-50%) scale(1.15)}
+.pp .ia{display:none}.playing .pp .ia{display:block}.playing .pp .ip{display:none}
+#mini .pp{background:var(--acc);color:#111}
+
+/* şimdi çalıyor + dikey ekolayzer */
+.ov{background:linear-gradient(180deg,#12141c 0%,#08090c 55%,#050608 100%);transform:translateY(100%);visibility:hidden;transition:transform .42s cubic-bezier(.2,.85,.2,1),visibility 0s .42s;display:flex;flex-direction:column}
+#np{z-index:3}
+#eq{z-index:6}
+.ov.open,#np.open,#eq.open{transform:translateY(0);visibility:visible;transition-delay:0s}
+.ov.dragging{transition:none!important}
+#npbg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(55px) saturate(1.2) brightness(.45);opacity:.4;transition:background-image .4s;pointer-events:none}
+.ov>*{position:relative}
+.npt{display:flex;justify-content:center;align-items:center;padding:8px 0 2px;touch-action:none}
+.npt button{width:64px;height:36px;color:var(--mut)}
+.npt button:active{color:var(--acc)}
+.cw{flex:1;min-height:0;container-type:size;display:grid;place-items:center;padding:8px 24px}
+.cover{width:min(100cqw,100cqh);height:min(100cqw,100cqh);border-radius:30px;overflow:hidden;box-shadow:0 28px 60px -18px #000000e6,0 0 0 1px #ffffff14;transform:scale(.92);transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
+.playing .cover{transform:none}
+.cover .art{width:100%;height:100%;border-radius:0;border:0;font-size:5em}
+.np{padding:0 26px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.np .meta{display:flex;align-items:center;gap:6px;margin-top:4px;text-align:center}
+.np .tt{flex:1;min-width:0;overflow:hidden}
+.np h2{font-size:25px;font-weight:800;line-height:1.25;letter-spacing:-.3px;color:#fff;white-space:nowrap;overflow:hidden}
+.np .ar{color:var(--acc-dim);font-size:15px;font-weight:600;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* tek satır sarkaç kayan uzun şarkı ismi */
+.mq-wrap{display:block;width:100%;overflow:hidden;mask-image:linear-gradient(90deg,transparent 0%,#000 4%,#000 96%,transparent 100%);-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 4%,#000 96%,transparent 100%)}
+.mq-single{display:inline-block;white-space:nowrap;will-change:transform;animation:mq-pendulum var(--mq-dur,12s) ease-in-out infinite alternate}
+@keyframes mq-pendulum{
+  0%,18%{transform:translateX(0)}
+  82%,100%{transform:translateX(calc(-100% + var(--mq-box,260px)))}
+}
+
+/* Temaya uyumlu buzlu cam 3B dalga spektrumu */
+.wave{
+  position:relative;
+  height:88px;
+  touch-action:none;
+  cursor:pointer;
+  margin-top:2px;
+  border-radius:18px;
+  background:linear-gradient(180deg, rgba(24,27,36,.52) 0%, rgba(17,19,26,.36) 100%);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.07);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+  overflow:hidden;
+}
+#waveCanvas{width:100%;height:100%;display:block}
+.seek-badge{position:absolute;top:6px;transform:translateX(-50%);background:var(--acc);color:#111;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;pointer-events:none;opacity:0;transition:opacity .15s;box-shadow:0 4px 12px rgba(0,0,0,.65)}
+.wave.seeking .seek-badge{opacity:1}
+.tm{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--mut);margin-top:-4px}
+
+/* kontroller */
+.ctl{display:flex;justify-content:center;align-items:center;gap:34px;color:var(--acc);padding:4px 0}
+.ctl button{transition:transform .15s}.ctl button:active{transform:scale(.85)}
+.ctl .big{width:76px;height:76px;border-radius:50%;background:var(--acc);color:#0c0d12;box-shadow:0 10px 28px -6px rgba(255,193,7,.35)}
+.ctl .big svg{width:38px;height:38px}
+.ctl .sm{width:50px;height:50px;color:#e5e7eb}
+.ctl .sm svg{width:36px;height:36px}
+.bot{display:flex;justify-content:space-between;align-items:center;color:var(--mut);padding:0 4px}
+.bot .eqbtn,.bot .fxbtn{width:48px;height:44px;border-radius:14px;color:var(--acc);transition:background .2s,color .2s,opacity .2s}
+.bot .eqbtn:active,.bot .fxbtn:active{background:var(--acc-soft)}
+.bot .eqbtn.off{color:var(--mut);opacity:.6}
+.bot .fxbtn.on{background:var(--acc-soft);color:var(--acc);opacity:1}
+.bot .fxbtn.off{background:none;color:var(--mut);opacity:.65}
+
+/* sağdan sola açılan speed / pitch / reverb çekmecesi */
+#fxDrawer{
+  position:fixed;top:0;bottom:0;right:max(0px,calc((100% - 480px)/2));width:100%;max-width:480px;
+  z-index:5;background:linear-gradient(180deg,#12141c 0%,#08090c 60%,#050608 100%);
+  border-left:1px solid rgba(255,193,7,.14);box-shadow:-18px 0 48px rgba(0,0,0,.75);
+  transform:translateX(100%);visibility:hidden;
+  transition:transform .38s cubic-bezier(.2,.85,.2,1),visibility 0s .38s;
+  display:flex;flex-direction:column;justify-content:space-between;
+  padding:calc(16px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));
+  overflow-y:auto;
+}
+#fxDrawer.open{transform:translateX(0);visibility:visible;transition-delay:0s}
+#fxDrawer.dragging{transition:none!important}
+.fxd-hd{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fxd-hd h2{font-size:21px;font-weight:800;color:#fff;letter-spacing:-.2px}
+.fxd-actions{display:flex;align-items:center;gap:8px}
+.fxd-rst{padding:6px 12px;border-radius:99px;background:var(--surf2);border:1px solid #ffffff14;font-size:12px;font-weight:700;color:var(--mut)}
+.fxd-rst:active{color:var(--acc);border-color:var(--acc-dim)}
+.fxd-back{width:38px;height:38px;border-radius:50%;background:var(--surf2);border:1px solid #ffffff12;color:var(--txt)}
+.fxd-back:active{background:var(--acc-soft);color:var(--acc)}
+.fxd-sub{font-size:12.5px;color:var(--mut);margin-top:6px}
+
+#fx{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.fx{
+  --c:var(--acc);position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:14px 6px 12px;border-radius:22px;background:var(--card);
+  border:1px solid #ffffff10;transition:border-color .25s,box-shadow .25s,opacity .25s;
+}
+.fx.active{border-color:rgba(255,193,7,.36);box-shadow:0 8px 24px -8px rgba(255,193,7,.22)}
+.fx-label{font-size:13px;font-weight:700;letter-spacing:.2px;color:var(--txt);text-align:center}
+.knob{position:relative;width:78px;height:78px;touch-action:none;cursor:ns-resize;outline:none;border-radius:50%}
+.knob svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.kt,.kp{fill:none;stroke-width:5;stroke-linecap:round;stroke-dasharray:122.52 163.36}
+.kt{stroke:#ffffff14}
+.kp{stroke:var(--c);stroke-dasharray:0 163.36;filter:drop-shadow(0 0 6px rgba(255,193,7,.45))}
+.dial{position:absolute;inset:13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#272b38,#0c0e14 75%);box-shadow:inset 0 1px 2px rgba(255,255,255,.14),0 6px 14px rgba(0,0,0,.75);transition:transform .05s linear}
+.dial i{position:absolute;left:50%;top:4px;width:3px;height:10px;margin-left:-1.5px;border-radius:3px;background:var(--acc);box-shadow:0 0 6px rgba(255,193,7,.6)}
+.fx-val{font:700 12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--mut);min-height:17px;text-align:center}
+.fx.active .fx-val{color:var(--acc)}
+.fx-num{
+  width:100%;max-width:76px;height:30px;padding:0 6px;border-radius:10px;
+  border:1px solid #ffffff18;background:var(--surf);color:#fff;
+  font:700 16px ui-monospace,Menlo,Consolas,monospace;text-align:center;
+  -webkit-user-select:text;user-select:text;
+}
+.fx-num:focus{border-color:var(--acc)}
+.fx-num::-webkit-inner-spin-button,.fx-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.fx.off .knob,.fx.off .fx-val,.fx.off .fx-label,.fx.off .fx-num{opacity:.28;pointer-events:none}
+.sw{position:relative;width:42px;height:24px;border-radius:99px;background:#ffffff24;transition:background .25s;padding:0}
+.sw::before{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .28s cubic-bezier(.3,1.5,.5,1)}
+.sw.on{background:var(--acc)}
+.sw.on::before{transform:translateX(18px);background:#111}
+.fxd-note{font-size:12px;color:var(--mut);text-align:center;line-height:1.5;margin-top:8px}
+.fxd-note b{color:var(--txt)}
+
+/* ekolayzer */
+.eqs{flex:1;overflow:auto;padding:0 20px calc(24px + env(safe-area-inset-bottom));scrollbar-width:none}
+.eqs::-webkit-scrollbar{display:none}
+.eqtop{display:flex;justify-content:center;align-items:center;padding:8px 0 0;touch-action:none}
+.eqtop button{width:64px;height:34px;color:var(--mut)}
+.eqtop button:active{color:var(--acc)}
+#eq .mini{background:transparent;border:0;border-bottom:1px solid #ffffff10;border-radius:0;padding:8px 20px 14px}
+#eq .mini .pl{left:20px;right:20px;bottom:0}
+.eqh{display:flex;align-items:center;justify-content:space-between;margin-top:18px}
+.eqh h2{font-size:24px;font-weight:800}
+.bands{display:flex;justify-content:space-between;transition:opacity .3s,filter .3s;margin-top:20px}
+.off .bands{opacity:.35;filter:grayscale(1)}
+.band{width:9.4%;display:flex;flex-direction:column;align-items:center;gap:10px;font-size:11px;color:var(--mut)}
+.band .gv{color:#d1d5db;height:12px;font-weight:600}
+.trk{height:150px;width:100%;position:relative;touch-action:none;cursor:pointer}
+.trk::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#ffffff14;border-radius:2px}
+.fl{position:absolute;left:50%;width:10px;margin-left:-5px;border-radius:6px;background:var(--acc);transition:top .2s ease-out,height .2s ease-out;box-shadow:0 0 12px rgba(255,193,7,.35)}
+.pres{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:26px}
+.pre{background:var(--card);border:1px solid #ffffff12;border-radius:20px;min-height:84px;padding:15px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;font-weight:700;font-size:15px;text-align:left;transition:background .25s,color .25s,border-color .25s,transform .15s}
+.pre:active{transform:scale(.96)}
+.pre.sel{background:var(--acc);color:#111;border-color:var(--acc)}
+.pre svg{width:24px;height:24px}
+
+/* sheet + toast */
+#sheet{position:fixed;inset:0;max-width:480px;margin:auto;background:#000000a6;opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s;display:flex;align-items:flex-end;z-index:12}
+#sheet.open{opacity:1;visibility:visible;transition-delay:0s}
+.sh{width:100%;background:var(--surf2);border-top:1px solid #ffffff14;border-radius:28px 28px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .4s cubic-bezier(.2,.85,.2,1);max-height:82%;overflow:auto}
+#sheet.open .sh{transform:none}
+.sh::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:#ffffff33;margin:0 auto 14px}
+.sh h3{font-size:18px;margin:4px 6px 12px;color:#fff}
+.sh h4{font-size:13px;color:var(--acc);text-transform:uppercase;letter-spacing:.6px;margin:14px 8px 8px;display:flex;align-items:center;gap:6px}
+.sh h4 svg{width:16px;height:16px}
+.it{display:flex;gap:14px;align-items:center;width:100%;justify-content:flex-start;padding:14px 10px;border-radius:14px;font-weight:600;font-size:15.5px}
+.it:active{background:#ffffff12}.it.dg{color:#f87171}
+.sleep-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 6px 10px}
+.slp-btn{padding:12px 8px;border-radius:14px;background:var(--bg);border:1px solid #ffffff14;font-weight:700;font-size:14px;color:var(--txt);transition:all .2s}
+.slp-btn.on{background:var(--acc);color:#111;border-color:var(--acc)}
+.slp-btn:active{transform:scale(.95)}
+.api-row{display:flex;gap:8px;padding:4px 6px 10px}
+.api-in{flex:1;padding:11px 13px;border-radius:14px;background:var(--bg);border:1px solid #ffffff18;color:#fff;font:inherit;font-size:15px;-webkit-user-select:text;user-select:text}
+.api-in:focus{border-color:var(--acc)}
+.api-save{padding:0 16px;border-radius:14px;background:var(--acc);color:#111;font-weight:800;font-size:14px}
+.api-save:active{transform:scale(.95)}
+.sh small{display:block;color:var(--mut);padding:10px 6px 2px}
+#toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translate(-50%,30px);background:var(--acc);color:#111;font-weight:800;font-size:14px;padding:11px 20px;border-radius:99px;opacity:0;transition:all .35s;z-index:20;pointer-events:none;white-space:nowrap;box-shadow:0 8px 24px #00000099}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@keyframes rin{from{opacity:0;transform:translateY(14px)}}
+@keyframes pop{from{transform:scale(.7)}60%{transform:scale(1.15)}}
+@keyframes eqb{from{height:5px}to{height:20px}}
+@keyframes float{50%{transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<svg style="display:none"><defs>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="M21 21l-4.3-4.3"/></symbol>
+<symbol id="i-sort" viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h6"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path fill-rule="evenodd" fill="currentColor" stroke="none" d="M19.4 13a7.9 7.9 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.600 7.600 0 0 0-1.700-1L15 3H9l-.4 2.900a7.600 7.600 0 0 0-1.700 1l-2.500-1-2 3.500L4.600 11a7.9 7.9 0 0 0 0 2l-2.100 1.600 2 3.500 2.500-1c.5.4 1.100.7 1.700 1L9 21h6l.4-2.900c.6-.3 1.200-.6 1.700-1l2.500 1 2-3.500zM12 15.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-rep" viewBox="0 0 24 24"><path d="M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.500 12l8.500 6V6z"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.500-6L6 6z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+<symbol id="i-eq" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6l-1 14H6L5 6M10 11v6M14 11v6M9 6V4h6v2"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+<symbol id="i-vol" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4zM15.500 8.500a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v4"/></symbol>
+<symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9z"/></symbol>
+<symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.500 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></symbol>
+<symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.800A9 9 0 1 1 11.200 3 7 7 0 0 0 21 12.800z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+</defs></svg>
+
+<main id="lib" class="scr">
+  <div class="sa"></div>
+  <div class="hd">
+    <img class="lg" src="icon-192.png" alt="KD Player" onerror="this.src='icon-180.png'">
+    <h1>KD Player</h1>
+    <button data-a="search" aria-label="Ara"><svg class="i"><use href="#i-search"/></svg></button>
+    <button data-a="sort" aria-label="Sırala"><svg class="i"><use href="#i-sort"/></svg></button>
+    <button data-a="add" aria-label="Müzik ekle"><svg class="i"><use href="#i-plus"/></svg></button>
+    <button data-a="set" aria-label="Ayarlar"><svg class="i"><use href="#i-gear"/></svg></button>
+  </div>
+  <div class="tabs">
+    <button class="tab on" data-a="tab" data-t="local">Kitaplık</button>
+    <button class="tab" data-a="tab" data-t="yt">YouTube</button>
+  </div>
+  <input class="srch" id="q" placeholder="Şarkı veya sanatçı ara" autocomplete="off">
+  <div id="list"></div>
+  <div id="mini" class="mini" data-a="openNP">
+    <div class="art m-art"></div>
+    <div class="mt"><b class="m-t"></b><span class="m-a"></span></div>
+    <button class="rb" data-a="rep" aria-label="Tekrarla"><svg class="i"><use href="#i-rep"/></svg></button>
+    <button class="pp" data-a="pp" aria-label="Oynat / duraklat"><svg class="i f ip"><use href="#i-play"/></svg><svg class="i f ia"><use href="#i-pause"/></svg></button>
+    <div class="pl" id="miniScrub"><div class="pl-track"><i></i><span class="pl-thumb"></span></div></div>
+  </div>
+</main>
+
+<section id="np" class="scr ov sa">
+  <div id="npbg"></div>
+  <div class="npt"><button data-a="closeNP" aria-label="Kapat"><svg class="i"><use href="#i-down"/></svg></button></div>
+  <div class="cw"><div class="cover"><div class="art m-art"></div></div></div>
+  <div class="np">
+    <div class="meta">
+      <div class="tt"><h2 class="m-t" id="np-title"></h2><div class="ar m-a"></div></div>
+    </div>
+    <div class="wave" id="wave">
+      <canvas id="waveCanvas"></canvas>
+      <div class="seek-badge" id="seekBadge">0:00</div>
+    </div>
+    <div class="tm"><span id="tc">0:00</span><span id="td">0:00</span></div>
+    <div class="ctl">
+      <button class="sm" data-a="prev" aria-label="Önceki"><svg class="i f"><use href="#i-prev"/></svg></button>
+      <button class="big pp" data-a="pp" aria-label="Oynat / duraklat"><svg class="i f ip"><use href="#i-play"/></svg><svg class="i f ia"><use href="#i-pause"/></svg></button>
+      <button class="sm" data-a="next" aria-label="Sonraki"><svg class="i f"><use href="#i-next"/></svg></button>
+    </div>
+    <div class="bot">
+      <button class="eqbtn" data-a="openEQ" aria-label="Ekolayzer"><svg class="i"><use href="#i-eq"/></svg></button>
+      <button class="fxbtn off" id="fxToggleBtn" data-a="toggleFX" aria-label="Efektler"><svg class="i"><use href="#i-sliders"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<aside id="fxDrawer" aria-label="Speed, Pitch ve Reverb efektleri">
+  <div>
+    <div class="fxd-hd">
+      <h2>Efektler</h2>
+      <div class="fxd-actions">
+        <button class="fxd-rst" id="fxResetBtn" type="button">Sıfırla</button>
+        <button class="fxd-back" data-a="closeFX" aria-label="Geri dön"><svg class="i"><use href="#i-right"/></svg></button>
+      </div>
+    </div>
+    <p class="fxd-sub">Düğmeyi sürükle veya alt kutuya sayı yaz. Sağa kaydırarak dönebilirsin.</p>
+    <div id="fx"></div>
+  </div>
+  <p class="fxd-note"><b>Speed:</b> 0.50–4.00 · <b>Pitch:</b> -1200–1200 ct · <b>Reverb:</b> 0–100% · <b>Çift dokun</b> = varsayılan</p>
+</aside>
+
+<section id="eq" class="scr ov sa">
+  <div class="eqtop"><button data-a="closeEQ" aria-label="Ekolayzeri kapat"><svg class="i"><use href="#i-down"/></svg></button></div>
+  <div class="mini" data-a="closeEQ">
+    <div class="art m-art"></div>
+    <div class="mt"><b class="m-t"></b><span class="m-a"></span></div>
+    <button class="pp" data-a="pp" aria-label="Oynat / duraklat"><svg class="i f ip"><use href="#i-play"/></svg><svg class="i f ia"><use href="#i-pause"/></svg></button>
+    <div class="pl"><div class="pl-track"><i></i><span class="pl-thumb"></span></div></div>
+  </div>
+  <div class="eqs">
+    <div class="eqh"><h2>Ekolayzer</h2><button class="sw on" id="eqsw" data-a="eqtog" aria-label="Ekolayzeri aç / kapat"></button></div>
+    <div class="bands" id="bands"></div>
+    <div class="pres" id="pres"></div>
+  </div>
+</section>
+
+<div id="sheet" data-a="closeSheet"><div class="sh" id="sh"></div></div>
+<div id="toast"></div>
+<input type="file" id="fi" multiple accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.opus,.aac" hidden>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ic=(n,c='')=>`<svg class="i ${c}"><use href="#i-${n}"/></svg>`;
+const fmt=t=>{if(!isFinite(t)||t<0)return'0:00';t=Math.floor(t);return(t/60|0)+':'+String(t%60).padStart(2,'0')};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const FREQ=['31','62','125','250','500','1K','2K','4K','8K','16K'],HZ=[31,62,125,250,500,1000,2000,4000,8000,16000];
+const PRE={'Özel':['eq'],'Bas güçlendirici':['vol',[6,5,4,2,0,0,0,0,0,0]],'Vokal güçlendirici':['mic',[-2,-1,0,2,4,4,3,1,0,-1]],'Tiz güçlendirici':['zap',[0,0,0,0,0,1,2,4,5,6]],'Normal':['smile',[0,0,0,0,0,0,0,0,0,0]],'Pop':['note',[-1,1,3,4,3,0,-1,-1,1,2]],'Rock':['disc',[4,3,1,-1,-2,0,2,3,4,4]],'Caz':['moon',[3,2,1,2,-2,-2,0,1,2,3]]};
+
+/* iOS uzun basma menüsü + pinch/double-tap zoom engelleme */
+document.addEventListener('contextmenu',e=>{
+  if(!e.target.closest('input,textarea'))e.preventDefault();
+},{passive:false});
+['gesturestart','gesturechange','gestureend'].forEach(ev=>{
+  document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+});
+document.addEventListener('touchmove',e=>{
+  if(e.touches&&e.touches.length>1)e.preventDefault();
+},{passive:false});
+let lastTouchEnd=0;
+document.addEventListener('touchend',e=>{
+  const now=Date.now();
+  if(now-lastTouchEnd<=300&&!e.target.closest('input,textarea,.knob'))e.preventDefault();
+  lastTouchEnd=now;
+},{passive:false});
+
+const FX_P={
+  speed:  {label:'Speed',  min:0.5,   max:4,    step:0.01, def:1,    neutral:1, fmt:v=>v.toFixed(2)+'x', inputVal:v=>v.toFixed(2)},
+  pitch:  {label:'Pitch',  min:-1200, max:1200, step:10,   def:0,    neutral:0, fmt:v=>(v>0?'+':'')+Math.round(v)+' ct', inputVal:v=>String(Math.round(v))},
+  reverb: {label:'Reverb', min:0,     max:1,    step:0.01, def:0.3,  neutral:0, fmt:v=>Math.round(v*100)+'%', inputVal:v=>String(Math.round(v*100))}
+};
+const FX_ORDER=['speed','pitch','reverb'];
+
+let S=Object.assign({
+  eqOn:true,preset:'Normal',gains:Array(10).fill(0),custom:Array(10).fill(0),
+  shuffle:false,repeat:0,sort:'added',last:null,
+  apiUrl:'https://kd-proxy.onrender.com',
+  fxVals:{speed:1,pitch:0,reverb:0.3},
+  fxOn:{speed:true,pitch:true,reverb:true}
+},JSON.parse(localStorage.kdp||'{}'));
+S.fxVals=Object.assign({speed:1,pitch:0,reverb:0.3},S.fxVals);
+S.fxOn=Object.assign({speed:true,pitch:true,reverb:true},S.fxOn);
+if(!S.apiUrl)S.apiUrl='https://kd-proxy.onrender.com';
+const save=()=>localStorage.kdp=JSON.stringify(S);
+
+let L=[],byId={},cur=null,query='',url=null;
+let activeTab='local',ytList=[],ytTimer=null;
+const A=new Audio();
+A.crossOrigin='anonymous';
+A.preload='auto';
+
+function getEffFX(){
+  const e={};
+  FX_ORDER.forEach(k=>{e[k]=S.fxOn[k]?S.fxVals[k]:FX_P[k].neutral;});
+  return e;
+}
+function calcRate(){
+  const e=getEffFX();
+  return clamp(e.speed*Math.pow(2,e.pitch/1200),0.25,5);
+}
+
+/* veritabanı */
+const DB=new Promise((res,rej)=>{const q=indexedDB.open('kdplayer',1);q.onupgradeneeded=()=>q.result.createObjectStore('s',{keyPath:'id'});q.onsuccess=()=>res(q.result);q.onerror=rej});
+const tx=async(m,f)=>{const d=await DB;return new Promise((res,rej)=>{const t=d.transaction('s',m),r=f(t.objectStore('s'));t.oncomplete=()=>res(r.result);t.onerror=rej})};
+const put=r=>tx('readwrite',s=>s.put(r)),del=id=>tx('readwrite',s=>s.delete(id));
+
+/* ses motoru + 10 bantlı ekolayzer + reverb */
+let ctx,flt=[],dryGain,wetGain,convolver;
+function makeIR(c,dur=2.4,decay=2.2){
+  const len=Math.max(1,Math.floor(c.sampleRate*dur));
+  const ir=c.createBuffer(2,len,c.sampleRate);
+  for(let ch=0;ch<2;ch++){
+    let q=(12345+ch*977)>>>0;
+    const d=ir.getChannelData(ch);
+    for(let i=0;i<len;i++){
+      q=(q*1664525+1013904223)>>>0;
+      d[i]=(q/2147483648-1)*Math.pow(1-i/len,decay);
+    }
+  }
+  return ir;
+}
+function initAudio(){
+  if(ctx)return;
+  ctx=new(window.AudioContext||window.webkitAudioContext)();
+  let p=ctx.createMediaElementSource(A);
+  HZ.forEach((f,i)=>{
+    const n=ctx.createBiquadFilter();
+    n.type=i==0?'lowshelf':i==9?'highshelf':'peaking';
+    n.frequency.value=f;n.Q.value=1.1;n.gain.value=0;
+    p.connect(n);p=n;flt.push(n);
+  });
+
+  dryGain=ctx.createGain();
+  wetGain=ctx.createGain();
+  convolver=ctx.createConvolver();
+  convolver.buffer=makeIR(ctx,2.4,2.2);
+
+  p.connect(dryGain);
+  p.connect(convolver);
+  convolver.connect(wetGain);
+
+  dryGain.connect(ctx.destination);
+  wetGain.connect(ctx.destination);
+
+  applyEQ();
+  applyFX();
+}
+function applyEQ(){
+  if(ctx)flt.forEach((n,i)=>n.gain.setTargetAtTime(S.eqOn?S.gains[i]:0,ctx.currentTime,.04));
+}
+function applyFX(){
+  const e=getEffFX();
+  const r=calcRate();
+  A.preservesPitch=false;
+  A.mozPreservesPitch=false;
+  A.webkitPreservesPitch=false;
+  A.playbackRate=r;
+  if(ctx&&dryGain&&wetGain){
+    const rev=clamp(e.reverb,0,1);
+    dryGain.gain.setTargetAtTime(1-rev*0.25,ctx.currentTime,.04);
+    wetGain.gain.setTargetAtTime(rev*1.1,ctx.currentTime,.04);
+  }
+  ls=-1;
+  prog();
+}
+
+/* ID3 etiketleri */
+function txt(d){
+  if(!d||!d.length)return'';
+  const e=d[0];let b=d.subarray(1),c='windows-1254';
+  if(e===3)c='utf-8';
+  else if(e===1||e===2){
+    c=e===2?'utf-16be':'utf-16le';
+    if(b[0]===0xFE&&b[1]===0xFF){c='utf-16be';b=b.subarray(2)}
+    else if(b[0]===0xFF&&b[1]===0xFE){c='utf-16le';b=b.subarray(2)}
+  }
+  return new TextDecoder(c).decode(b).replace(/\0/g,'').trim();
+}
+async function id3(f){
+  const r={};
+  try{
+    const h=new Uint8Array(await f.slice(0,10).arrayBuffer());
+    if(String.fromCharCode(h[0],h[1],h[2])!=='ID3')return r;
+    const ver=h[3],flags=h[5];
+    const size=((h[6]&0x7f)<<21)|((h[7]&0x7f)<<14)|((h[8]&0x7f)<<7)|(h[9]&0x7f);
+    const b=new Uint8Array(await f.slice(10,10+Math.min(size,12e6)).arrayBuffer());
+    let p=(flags&0x40)?4:0;
+    if(ver===2){
+      while(p+6<b.length){
+        const id=String.fromCharCode(b[p],b[p+1],b[p+2]);
+        if(!/^[A-Z0-9]{3}$/.test(id))break;
+        const fs=(b[p+3]<<16)|(b[p+4]<<8)|b[p+5];
+        const d=b.subarray(p+6,p+6+fs);p+=6+fs;
+        if(id==='TT2')r.title=txt(d);
+        else if(id==='TP1')r.artist=txt(d);
+        else if(id==='TAL')r.album=txt(d);
+        else if(id==='PIC'&&!r.cover&&d.length>6){
+          const e=d[0],fmtStr=String.fromCharCode(d[1],d[2],d[3]).toLowerCase();
+          let i=5;
+          if(e===1||e===2){while(i<d.length-1&&!(d[i]===0&&d[i+1]===0))i+=2;i+=2}
+          else{while(i<d.length&&d[i]!==0)i++;i++}
+          if(i<d.length)r.cover=new Blob([d.subarray(i)],{type:fmtStr==='png'?'image/png':'image/jpeg'});
+        }
+      }
+      return r;
+    }
+    while(p+10<b.length){
+      const id=String.fromCharCode(b[p],b[p+1],b[p+2],b[p+3]);
+      if(!/^[A-Z0-9]{4}$/.test(id))break;
+      const fs=ver===4
+        ?(((b[p+4]&0x7f)<<21)|((b[p+5]&0x7f)<<14)|((b[p+6]&0x7f)<<7)|(b[p+7]&0x7f))
+        :(((b[p+4]<<24)|(b[p+5]<<16)|(b[p+6]<<8)|b[p+7])>>>0);
+      if(fs<=0||p+10+fs>b.length)break;
+      const d=b.subarray(p+10,p+10+fs);p+=10+fs;
+      if(id==='TIT2')r.title=txt(d);
+      else if(id==='TPE1')r.artist=txt(d);
+      else if(id==='TALB')r.album=txt(d);
+      else if(id==='APIC'&&!r.cover&&d.length>4){
+        const e=d[0];let i=1;
+        while(i<d.length&&d[i]!==0)i++;
+        let mime=String.fromCharCode(...d.subarray(1,i)).trim();
+        i+=2;
+        if(e===1||e===2){
+          while(i<d.length-1&&!(d[i]===0&&d[i+1]===0))i+=2;
+          i+=2;
+        }else{
+          while(i<d.length&&d[i]!==0)i++;
+          i++;
+        }
+        if(i<d.length){
+          if(!mime.includes('/'))mime=mime.toLowerCase()==='png'?'image/png':'image/jpeg';
+          r.cover=new Blob([d.subarray(i)],{type:mime});
+        }
+      }
+    }
+  }catch(e){}
+  return r;
+}
+const dura=f=>new Promise(r=>{const a=new Audio(),u=URL.createObjectURL(f);a.preload='metadata';a.onloadedmetadata=()=>{r(a.duration);URL.revokeObjectURL(u)};a.onerror=()=>{r(0);URL.revokeObjectURL(u)};a.src=u});
+
+/* kapak + kilit ekranı temalı artwork üretici */
+const CU={},LOCK_ART={};
+function coverUrl(s){
+  if(!s)return null;
+  if(s.coverUrl)return s.coverUrl;
+  if(!s.cover)return null;
+  if(CU[s.id])return CU[s.id];
+  try{
+    const blob=s.cover instanceof Blob?s.cover:new Blob([s.cover],{type:'image/jpeg'});
+    return(CU[s.id]=URL.createObjectURL(blob));
+  }catch(e){return null}
+}
+function getLockScreenArtwork(s){
+  const u=coverUrl(s);
+  if(u)return u;
+  if(LOCK_ART[s.id])return LOCK_ART[s.id];
+  try{
+    const c=document.createElement('canvas');
+    c.width=512;c.height=512;
+    const g=c.getContext('2d');
+    const bg=g.createLinearGradient(0,0,512,512);
+    bg.addColorStop(0,'#252936');
+    bg.addColorStop(0.55,'#141720');
+    bg.addColorStop(1,'#08090c');
+    g.fillStyle=bg;
+    g.fillRect(0,0,512,512);
+
+    const glow=g.createRadialGradient(256,240,20,256,240,240);
+    glow.addColorStop(0,'rgba(255,193,7,0.22)');
+    glow.addColorStop(1,'rgba(255,193,7,0)');
+    g.fillStyle=glow;
+    g.fillRect(0,0,512,512);
+
+    g.strokeStyle='rgba(255,193,7,0.28)';
+    g.lineWidth=4;
+    g.beginPath();
+    g.arc(256,245,148,0,Math.PI*2);
+    g.stroke();
+
+    const ch=([...(s.title||'♪')][0]||'♪').toUpperCase();
+    g.fillStyle='#ffc107';
+    g.font='800 176px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+    g.textAlign='center';
+    g.textBaseline='middle';
+    g.fillText(ch,256,252);
+
+    g.fillStyle='rgba(243,244,246,0.55)';
+    g.font='700 22px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+    g.fillText('KD PLAYER',256,456);
+
+    return(LOCK_ART[s.id]=c.toDataURL('image/png'));
+  }catch(e){return'icon-192.png'}
+}
+const hue=s=>{let h=0;for(const c of (s.title||'')+(s.artist||''))h=(h*31+c.charCodeAt(0))%360;return h};
+function artHTML(s){
+  const u=coverUrl(s);
+  if(u)return`<img src="${u}" alt="" onerror="this.style.display='none'">`;
+  return`<div class="ph" style="background:linear-gradient(135deg,#252936,#141720);color:#ffc107">${esc([...(s.title||'♪')][0]||'♪').toUpperCase()}</div>`;
+}
+
+/* liste ve sıralı geçiş */
+function view(){
+  let a=L.filter(s=>!query||(s.title+' '+s.artist+' '+s.album).toLowerCase().includes(query));
+  const k=S.sort;
+  return a.sort((x,y)=>k==='added'?y.added-x.added:(x[k]||'').localeCompare(y[k]||'','tr'));
+}
+function getOrderedIds(){
+  if(byId[cur]?.isYT&&ytList.length)return ytList.map(x=>x.id);
+  const v=view();
+  return v.length?v.map(x=>x.id):L.map(x=>x.id);
+}
+function refresh(anim){
+  if(activeTab==='yt'){renderYT();return;}
+  const v=view(),el=$('#list');
+  if(!L.length){el.innerHTML=`<div class="empty">${ic('note')}<h3>Kitaplığın boş</h3><p>Cihazındaki MP3, WAV veya FLAC müzik dosyalarını ekleyerek dinlemeye başla.</p><button class="btn" data-a="add">Müzik ekle</button></div>`;return}
+  if(!v.length){el.innerHTML=`<div class="empty"><h3>Sonuç bulunamadı</h3><p>Başka bir şarkı adı veya sanatçı dene.</p></div>`;return}
+  el.className=anim?'enter':'';
+  el.innerHTML=v.map((s,i)=>`<div class="row${s.id===cur?' cur':''}" data-a="row" data-id="${s.id}" style="--i:${Math.min(i,12)}"><div class="art">${artHTML(s)}<div class="eqb"><i></i><i></i><i></i></div></div><div class="rt"><b>${esc(s.title)}</b><span>${esc(s.artist)}${s.album?' · '+esc(s.album):''}</span></div></div>`).join('');
+}
+function renderYT(){
+  const el=$('#list');
+  el.className='';
+  if(!ytList.length){
+    el.innerHTML=`<div class="empty">${ic('search')}<h3>YouTube’da Ara</h3><p>Yukarıya şarkı veya sanatçı adı yaz; Speed, Pitch, Reverb ve 10 bantlı EQ doğrudan uygulanır.</p></div>`;
+    return;
+  }
+  el.innerHTML=ytList.map((s,i)=>`<div class="row${s.id===cur?' cur':''}" data-a="row" data-id="${s.id}" style="--i:${Math.min(i,12)}"><div class="art">${artHTML(s)}<div class="eqb"><i></i><i></i><i></i></div></div><div class="rt"><b>${esc(s.title)}</b><span>${esc(s.artist)}${s.dur?' · '+fmt(s.dur):''}</span></div></div>`).join('');
+}
+
+/* YouTube sunucu yardımcıları */
+const apiBase=()=>(S.apiUrl||'https://kd-proxy.onrender.com').replace(/\/$/,'');
+function ytStreamUrl(s){
+  const p=new URLSearchParams({id:s.ytId,t:s.title||'',a:s.artist||'',d:String(s.dur||0)});
+  return `${apiBase()}/api/stream?${p}`;
+}
+function prepareNextYT(id){
+  const i=ytList.findIndex(x=>x.id===id),n=ytList[i+1];
+  if(i<0||!n)return;
+  setTimeout(()=>{if(cur===id)fetch(ytStreamUrl(n).replace('/api/stream','/api/prepare')).catch(()=>{})},4000);
+}
+/* Render ücretsiz sunucu uyuyorsa açılışta uyandır */
+fetch(apiBase()+'/health').catch(()=>{});
+
+/* çalma */
+async function play(id){
+  const s=byId[id];if(!s)return;
+  initAudio();
+  if(ctx.state==='suspended')ctx.resume();
+  A.pause();
+  cur=id;
+  if(url){URL.revokeObjectURL(url);url=null;}
+  S.last=s.isYT?null:id;save();ui();
+
+  if(s.isYT){
+    basePeaks=pseudo(s);
+    drawWaveFrame(performance.now());
+    toast('Şarkı hazırlanıyor... (ilk çalmada 10-30 sn sürebilir)');
+    A.crossOrigin='anonymous';
+    A.src=ytStreamUrl(s);
+    A.load();
+    applyFX();
+    A.play().catch(err=>{
+      if(cur!==id||err?.name==='AbortError')return;
+      toast('Çalma başlatılamadı: tekrar dokun');
+    });
+    prepareNextYT(id);
+    return;
+  }
+
+  url=URL.createObjectURL(s.blob);
+  A.src=url;
+  applyFX();
+  peaks(s);
+  A.play().catch(()=>toast('Oynatma başlatılamadı'));
+}
+function next(auto){
+  const ids=getOrderedIds();
+  if(!ids.length)return;
+  if(auto&&S.repeat===2){A.currentTime=0;A.play();return}
+  const idx=ids.indexOf(cur);
+  let nextIdx=idx+1;
+  if(nextIdx>=ids.length){
+    if(S.repeat===0&&auto){A.pause();A.currentTime=0;return}
+    nextIdx=0;
+  }
+  play(ids[nextIdx]);
+}
+function prev(){
+  const ids=getOrderedIds();
+  if(!ids.length)return;
+  if(A.currentTime>3){A.currentTime=0;prog();return}
+  const idx=ids.indexOf(cur);
+  const prevIdx=idx<=0?ids.length-1:idx-1;
+  play(ids[prevIdx]);
+}
+const toggle=()=>{if(!cur)return;initAudio();if(ctx.state==='suspended')ctx.resume();A.paused?A.play():A.pause()};
+
+/* Temaya uyumlu 3B kurdele dalga spektrumu (canvas) */
+const PK={},WAVE_N=64;
+const waveCanvas=$('#waveCanvas'),wctx=waveCanvas.getContext('2d');
+let basePeaks=Array(WAVE_N).fill(.35),wavePhase=0,waveRaf=null,lastFrameTs=0;
+
+function resizeWave(){
+  const r=waveCanvas.parentElement.getBoundingClientRect();
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  waveCanvas.width=Math.max(1,Math.floor(r.width*dpr));
+  waveCanvas.height=Math.max(1,Math.floor(r.height*dpr));
+  wctx.setTransform(dpr,0,0,dpr,0,0);
+  drawWaveFrame(performance.now());
+}
+addEventListener('resize',resizeWave);
+
+function pseudo(s){
+  const h=hue(s)/57;
+  return Array.from({length:WAVE_N},(_,i)=>{
+    const env=Math.sin((i/(WAVE_N-1))*Math.PI);
+    return(.2+.65*Math.abs(Math.sin(i*.28+h)*Math.cos(i*.11+h*2)))*(.45+.55*env);
+  });
+}
+
+async function peaks(s){
+  basePeaks=PK[s.id]||pseudo(s);
+  drawWaveFrame(performance.now());
+  if(PK[s.id]||!s.blob||s.blob.size>30e6)return;
+  try{
+    const b=await new OfflineAudioContext(1,1,44100).decodeAudioData(await s.blob.arrayBuffer());
+    const d=b.getChannelData(0),k=Math.floor(d.length/WAVE_N),o=[];
+    for(let i=0;i<WAVE_N;i++){
+      let m=0;
+      for(let j=i*k,st=Math.max(1,k/400|0);j<(i+1)*k;j+=st){const v=Math.abs(d[j]);if(v>m)m=v}
+      o.push(m);
+    }
+    const mx=Math.max(...o)||1;
+    PK[s.id]=o.map(v=>.18+.82*Math.pow(v/mx,.78));
+    if(cur===s.id){
+      basePeaks=PK[s.id];
+      drawWaveFrame(performance.now());
+    }
+  }catch(e){}
+}
+
+function samplePeak(u){
+  const pos=clamp(u,0,1)*(WAVE_N-1);
+  const i0=Math.floor(pos);
+  const i1=Math.min(WAVE_N-1,i0+1);
+  const frac=pos-i0;
+  return (basePeaks[i0]||0.3)*(1-frac) + (basePeaks[i1]||0.3)*frac;
+}
+
+function makeThemeGradient(w,alpha,active){
+  const g=wctx.createLinearGradient(0,0,w,0);
+  if(active){
+    g.addColorStop(0.00,`rgba(212,160,6,${alpha})`);
+    g.addColorStop(0.25,`rgba(255,193,7,${alpha})`);
+    g.addColorStop(0.55,`rgba(255,224,130,${alpha})`);
+    g.addColorStop(0.80,`rgba(255,179,0,${alpha})`);
+    g.addColorStop(1.00,`rgba(255,248,225,${alpha})`);
+  }else{
+    g.addColorStop(0.00,`rgba(142,149,165,${alpha})`);
+    g.addColorStop(0.50,`rgba(255,193,7,${alpha*0.75})`);
+    g.addColorStop(1.00,`rgba(142,149,165,${alpha})`);
+  }
+  return g;
+}
+
+function renderRibbonLines(w,h,cy,phase,strokeStyle,lineW){
+  const strands=22;
+  const stepX=3;
+  wctx.strokeStyle=strokeStyle;
+  wctx.lineWidth=lineW;
+
+  for(let s=0;s<strands;s++){
+    const t=s/(strands-1);
+    const spread=(t-0.5)*2;
+    const strandPhase=spread*1.45;
+    const twistFreq=2.6 + spread*0.22;
+
+    wctx.beginPath();
+    for(let x=0;x<=w;x+=stepX){
+      const u=x/w;
+      const pk=samplePeak(u);
+      const env=0.32 + 0.68*Math.pow(Math.sin(u*Math.PI),0.65);
+
+      const carrier=Math.sin(u*Math.PI*twistFreq - phase + strandPhase);
+      const harmonic=Math.sin(u*Math.PI*4.8 - phase*1.35 - strandPhase*0.8)*0.32;
+      const ribbonTwist=Math.cos(u*Math.PI*2.1 - phase*0.75)*spread*0.30;
+
+      const amp=h*0.37*(0.40 + 0.60*pk)*env;
+      const y=cy + (carrier + harmonic + ribbonTwist)*amp;
+
+      if(x===0)wctx.moveTo(x,y);
+      else wctx.lineTo(x,y);
+    }
+    wctx.stroke();
+  }
+}
+
+function drawWaveFrame(ts=0){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=waveCanvas.width/dpr,h=waveCanvas.height/dpr;
+  if(w<=2||h<=2)return;
+
+  if(lastFrameTs){
+    const dt=Math.min(0.05,(ts-lastFrameTs)/1000);
+    if(!A.paused&&!!cur){
+      wavePhase+=dt*2.4;
+    }
+  }
+  lastFrameTs=ts;
+
+  wctx.clearRect(0,0,w,h);
+
+  const d=A.duration||byId[cur]?.dur||0;
+  const t=seeking?(seekRatio*d):A.currentTime;
+  const progRatio=d?Math.max(0,Math.min(1,t/d)):0;
+  const splitX=progRatio*w;
+  const cy=h*0.5;
+
+  wctx.save();
+  wctx.beginPath();
+  wctx.rect(splitX,0,Math.max(0,w-splitX),h);
+  wctx.clip();
+  renderRibbonLines(w,h,cy,wavePhase,makeThemeGradient(w,0.22,false),0.95);
+  wctx.restore();
+
+  if(splitX>0){
+    wctx.save();
+    wctx.beginPath();
+    wctx.rect(0,0,splitX,h);
+    wctx.clip();
+    renderRibbonLines(w,h,cy,wavePhase,makeThemeGradient(w,0.85,true),1.15);
+    wctx.restore();
+  }
+
+  if(d>0||seeking){
+    wctx.save();
+    const lineGrad=wctx.createLinearGradient(0,6,0,h-6);
+    lineGrad.addColorStop(0,'rgba(255,193,7,0)');
+    lineGrad.addColorStop(0.5,'rgba(255,224,130,0.85)');
+    lineGrad.addColorStop(1,'rgba(255,193,7,0)');
+    wctx.strokeStyle=seeking?'#ffffff':lineGrad;
+    wctx.lineWidth=seeking?2:1.5;
+    wctx.beginPath();
+    wctx.moveTo(splitX,6);
+    wctx.lineTo(splitX,h-6);
+    wctx.stroke();
+
+    wctx.shadowColor='rgba(255,193,7,0.75)';
+    wctx.shadowBlur=8;
+    wctx.fillStyle='#ffc107';
+    wctx.beginPath();
+    wctx.arc(splitX,cy,seeking?5:3.6,0,Math.PI*2);
+    wctx.fill();
+    wctx.restore();
+  }
+}
+
+function startWaveLoop(){
+  if(waveRaf)return;
+  lastFrameTs=performance.now();
+  (function tick(now){
+    drawWaveFrame(now);
+    if(!A.paused||seeking){
+      waveRaf=requestAnimationFrame(tick);
+    }else{
+      waveRaf=null;
+    }
+  })(lastFrameTs);
+}
+
+let ls=-1,lp=false,seeking=false,seekRatio=0;
+function prog(){
+  const rawD=A.duration||byId[cur]?.dur||0;
+  const sp=Math.max(0.25,A.playbackRate||calcRate()||1);
+  const d=rawD/sp;
+  const rawT=seeking?(seekRatio*rawD):A.currentTime;
+  const t=rawT/sp;
+  const ratio=rawD?Math.max(0,Math.min(1,rawT/rawD)):0;
+  document.documentElement.style.setProperty('--p',ratio);
+  if(A.paused)drawWaveFrame(performance.now());
+  const sec=Math.floor(t);
+  if(sec!==ls||seeking){
+    ls=sec;
+    $('#tc').textContent=fmt(t);
+    $('#td').textContent=fmt(d);
+    if(seeking){
+      const badge=$('#seekBadge');
+      const rect=w.getBoundingClientRect();
+      const clampedX=Math.max(26,Math.min(rect.width-26,ratio*rect.width));
+      badge.style.left=clampedX+'px';
+      badge.textContent=fmt(t);
+    }
+    if('mediaSession' in navigator&&typeof navigator.mediaSession.setPositionState==='function'&&rawD>0){
+      try{
+        navigator.mediaSession.setPositionState({
+          duration:rawD,
+          playbackRate:sp,
+          position:Math.min(rawD,Math.max(0,rawT))
+        });
+      }catch(e){}
+    }
+  }
+}
+
+function loop(){
+  if(lp)return;
+  lp=true;
+  (function f(){
+    prog();
+    if(!A.paused)requestAnimationFrame(f);
+    else lp=false;
+  })();
+}
+
+/* dalga spektrumunda anında saniye geçişi */
+const w=$('#wave');
+function calcRatio(e){
+  const r=w.getBoundingClientRect();
+  return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+}
+function commitSeek(ratio){
+  const d=A.duration||byId[cur]?.dur||0;
+  if(!d)return;
+  const target=ratio*d;
+  try{
+    if(typeof A.fastSeek==='function')A.fastSeek(target);
+    else A.currentTime=target;
+  }catch(err){A.currentTime=target}
+  ls=-1;
+  prog();
+}
+w.onpointerdown=e=>{
+  e.stopPropagation();
+  w.setPointerCapture(e.pointerId);
+  seeking=true;
+  w.classList.add('seeking');
+  seekRatio=calcRatio(e);
+  prog();
+  w.onpointermove=ev=>{
+    seekRatio=calcRatio(ev);
+    prog();
+  };
+};
+w.onpointerup=w.onpointercancel=e=>{
+  if(!seeking)return;
+  w.onpointermove=null;
+  seeking=false;
+  w.classList.remove('seeking');
+  commitSeek(seekRatio);
+  if(!A.paused)startWaveLoop();
+};
+
+/* mini oynatıcı <div class="pl"> üzerinden sürükleyerek ilerletme */
+$$('.pl').forEach(pl=>{
+  let pScrub=false;
+  const getR=ev=>{
+    const r=pl.getBoundingClientRect();
+    return Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width));
+  };
+  const applyR=ev=>{
+    const rawD=A.duration||byId[cur]?.dur||0;
+    const sp=Math.max(0.25,A.playbackRate||calcRate()||1);
+    const ratio=getR(ev);
+    document.documentElement.style.setProperty('--p',ratio);
+    if(rawD)$('#tc').textContent=fmt((ratio*rawD)/sp);
+    return ratio;
+  };
+  pl.onpointerdown=e=>{
+    e.stopPropagation();
+    const d=A.duration||byId[cur]?.dur||0;
+    if(!d)return;
+    pl.setPointerCapture(e.pointerId);
+    pScrub=true;seeking=true;
+    pl.classList.add('scrubbing');
+    seekRatio=applyR(e);
+    pl.onpointermove=ev=>{seekRatio=applyR(ev)};
+  };
+  pl.onpointerup=pl.onpointercancel=e=>{
+    if(!pScrub)return;
+    pl.onpointermove=null;
+    pScrub=false;seeking=false;
+    pl.classList.remove('scrubbing');
+    commitSeek(seekRatio);
+  };
+});
+
+/* uzun şarkı isimleri için tek satır kayan yazı */
+function applyMarquee(el,text){
+  el.textContent=text;
+  requestAnimationFrame(()=>{
+    const boxW=el.clientWidth;
+    if(el.scrollWidth>boxW+4&&boxW>40){
+      const dist=el.scrollWidth-boxW;
+      const dur=Math.max(8,Math.min(22,dist*0.045)).toFixed(1);
+      el.innerHTML=`<span class="mq-wrap"><span class="mq-single" style="--mq-dur:${dur}s;--mq-box:${boxW}px">${esc(text)}</span></span>`;
+    }
+  });
+}
+
+/* arayüz güncelle */
+function ui(){
+  const s=byId[cur],b=document.body;
+  b.classList.toggle('has',!!s);
+  b.classList.toggle('playing',!!s&&!A.paused);
+  $('#eq').classList.toggle('off',!S.eqOn);
+  $$('.rb').forEach(e=>{e.classList.toggle('on',S.repeat>0);e.dataset.r=S.repeat});
+  $('.eqbtn').classList.toggle('off',!S.eqOn);
+
+  const anyFX=FX_ORDER.some(k=>!!S.fxOn[k] && Math.abs(S.fxVals[k]-FX_P[k].neutral)>1e-4);
+  const fxBtn=$('#fxToggleBtn');
+  fxBtn.classList.toggle('on',anyFX);
+  fxBtn.classList.toggle('off',!anyFX);
+
+  if(!s)return;
+  const u=coverUrl(s);
+  const lockArt=getLockScreenArtwork(s);
+  $$('.m-art').forEach(e=>e.innerHTML=artHTML(s));
+  $$('.m-t').forEach(e=>applyMarquee(e,s.title));
+  $$('.m-a').forEach(e=>e.textContent=s.artist);
+  $('#npbg').style.backgroundImage=u?`url("${u}")`:'none';
+  $$('.row').forEach(r=>r.classList.toggle('cur',r.dataset.id===cur));
+  if('mediaSession' in navigator){
+    navigator.mediaSession.playbackState=A.paused?'paused':'playing';
+    navigator.mediaSession.metadata=new MediaMetadata({
+      title:s.title,
+      artist:s.artist,
+      album:s.album||'KD Player',
+      artwork:[
+        {src:lockArt,sizes:'512x512',type:'image/png'},
+        {src:lockArt,sizes:'192x192',type:'image/png'}
+      ]
+    });
+  }
+}
+A.onplay=()=>{ui();loop();startWaveLoop()};
+A.onpause=()=>{ui();drawWaveFrame(performance.now())};
+A.onended=()=>next(true);
+A.addEventListener('error',async()=>{
+  const s=byId[cur];if(!s?.isYT||!A.src.includes('/api/stream'))return;
+  let msg='Şarkı çalınamadı';
+  try{
+    const r=await fetch(ytStreamUrl(s).replace('/api/stream','/api/prepare'));
+    const j=await r.json();
+    if(j.ok){A.src=ytStreamUrl(s)+'&r='+Date.now();A.play().catch(()=>{});return;}
+    if(j.error)msg+=': '+j.error.slice(0,90);
+  }catch(e){msg='Sunucuya ulaşılamadı';}
+  if(byId[cur]===s)toast(msg);
+});
+A.onloadedmetadata=()=>{applyFX();prog()};
+A.ontimeupdate=()=>{if(!lp&&!seeking)prog()};
+if('mediaSession' in navigator){
+  const m=navigator.mediaSession;
+  [['play',()=>A.play()],['pause',()=>A.pause()],['previoustrack',prev],['nexttrack',()=>next()],['seekto',e=>{A.currentTime=e.seekTime;prog()}]].forEach(([k,f])=>{try{m.setActionHandler(k,f)}catch(e){}});
+}
+
+/* speed / pitch / reverb düğmeleri (knobs) + sayısal giriş */
+function paintKnob(id){
+  const p=FX_P[id],v=S.fxVals[id],f=(v-p.min)/(p.max-p.min);
+  const m=$('#mod-'+id);
+  if(!m)return;
+  m.querySelector('.kp').style.strokeDasharray=`${Math.max(.01,f*122.52).toFixed(2)} 163.36`;
+  m.querySelector('.dial').style.transform=`rotate(${f*270-135}deg)`;
+  $('#v-'+id).textContent=p.fmt(v);
+  const numEl=$('#num-'+id);
+  if(numEl&&document.activeElement!==numEl)numEl.value=p.inputVal(v);
+  m.classList.toggle('active',!!S.fxOn[id]&&Math.abs(v-p.neutral)>1e-4);
+  m.classList.toggle('off',!S.fxOn[id]);
+  const sw=$('#sw-'+id);
+  sw.classList.toggle('on',!!S.fxOn[id]);
+  sw.setAttribute('aria-pressed',!!S.fxOn[id]);
+  m.querySelector('.knob').setAttribute('aria-valuenow',v);
+  ui();
+}
+function setFXVal(id,v){
+  const p=FX_P[id];
+  if(!isFinite(v))return;
+  v=clamp(Math.round(v/p.step)*p.step,p.min,p.max);
+  v=+v.toFixed(4);
+  S.fxVals[id]=v;
+  paintKnob(id);
+  applyFX();
+  save();
+}
+function buildFX(){
+  const grid=$('#fx');
+  grid.innerHTML='';
+  FX_ORDER.forEach(id=>{
+    const p=FX_P[id];
+    const m=document.createElement('div');
+    m.className='fx';
+    m.id='mod-'+id;
+    const stepAttr=id==='reverb'?'1':p.step;
+    const minAttr=id==='reverb'?'0':p.min;
+    const maxAttr=id==='reverb'?'100':p.max;
+    m.innerHTML=
+      `<div class="fx-label">${p.label}</div>
+       <div class="knob" tabindex="0" role="slider" aria-label="${p.label}" aria-valuemin="${p.min}" aria-valuemax="${p.max}" aria-valuenow="${S.fxVals[id]}">
+         <svg viewBox="0 0 64 64">
+           <circle class="kt" cx="32" cy="32" r="26" transform="rotate(135 32 32)"></circle>
+           <circle class="kp" cx="32" cy="32" r="26" transform="rotate(135 32 32)"></circle>
+         </svg>
+         <div class="dial"><i></i></div>
+       </div>
+       <div class="fx-val" id="v-${id}"></div>
+       <input class="fx-num" id="num-${id}" type="number" inputmode="decimal" step="${stepAttr}" min="${minAttr}" max="${maxAttr}" aria-label="${p.label} sayısal değer">
+       <button class="sw" id="sw-${id}" type="button" aria-label="${p.label} aç/kapat"></button>`;
+    grid.appendChild(m);
+
+    const k=m.querySelector('.knob');
+    let d=null,lastUp=0;
+    k.addEventListener('pointerdown',e=>{
+      e.stopPropagation();
+      if(!S.fxOn[id])return;
+      initAudio();
+      k.setPointerCapture(e.pointerId);
+      d={y:e.clientY,x:e.clientX,v:S.fxVals[id],moved:false};
+      e.preventDefault();
+    });
+    k.addEventListener('pointermove',e=>{
+      if(!d)return;
+      const dy=d.y-e.clientY;
+      if(Math.abs(dy)>3||Math.abs(e.clientX-d.x)>3)d.moved=true;
+      setFXVal(id,d.v+dy/150*(p.max-p.min));
+    });
+    k.addEventListener('pointerup',()=>{
+      if(!d)return;
+      if(!d.moved){
+        const n=Date.now();
+        if(n-lastUp<320){setFXVal(id,p.def);lastUp=0;toast(`${p.label} varsayılana döndü`);}
+        else lastUp=n;
+      }
+      d=null;
+    });
+    k.addEventListener('pointercancel',()=>{d=null;});
+    k.addEventListener('wheel',e=>{
+      if(!S.fxOn[id])return;
+      e.preventDefault();
+      initAudio();
+      setFXVal(id,S.fxVals[id]+(e.deltaY<0?1:-1)*p.step*2);
+    },{passive:false});
+    k.addEventListener('keydown',e=>{
+      if(!S.fxOn[id])return;
+      const s=p.step*(e.shiftKey?10:1);
+      if(e.key==='ArrowUp'||e.key==='ArrowRight'){setFXVal(id,S.fxVals[id]+s);e.preventDefault();}
+      if(e.key==='ArrowDown'||e.key==='ArrowLeft'){setFXVal(id,S.fxVals[id]-s);e.preventDefault();}
+    });
+
+    const numEl=$('#num-'+id);
+    const applyNumInput=()=>{
+      if(!S.fxOn[id])return;
+      initAudio();
+      let raw=parseFloat(numEl.value);
+      if(!isFinite(raw)){paintKnob(id);return;}
+      if(id==='reverb')raw=clamp(raw,0,100)/100;
+      setFXVal(id,raw);
+    };
+    numEl.addEventListener('change',applyNumInput);
+    numEl.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){applyNumInput();numEl.blur();}
+    });
+
+    $('#sw-'+id).addEventListener('click',e=>{
+      e.stopPropagation();
+      initAudio();
+      S.fxOn[id]=!S.fxOn[id];
+      paintKnob(id);
+      applyFX();
+      save();
+    });
+
+    paintKnob(id);
+  });
+}
+$('#fxResetBtn').addEventListener('click',e=>{
+  e.stopPropagation();
+  initAudio();
+  FX_ORDER.forEach(id=>{
+    S.fxVals[id]=FX_P[id].def;
+    S.fxOn[id]=true;
+    paintKnob(id);
+  });
+  applyFX();
+  save();
+  toast('Efektler sıfırlandı');
+});
+
+/* katmanlar, sağdan sola FX çekmecesi ve kaydırma (swipe) hareketleri */
+const stack=[];
+let fxOpen=false;
+
+function openFX(){
+  if(fxOpen)return;
+  fxOpen=true;
+  const dr=$('#fxDrawer');
+  dr.style.transform='';
+  dr.classList.add('open');
+  $('#np').style.transform='translateX(-28%)';
+}
+function closeFX(){
+  if(!fxOpen)return;
+  fxOpen=false;
+  const dr=$('#fxDrawer');
+  dr.style.transform='';
+  dr.classList.remove('open');
+  if($('#np').classList.contains('open'))$('#np').style.transform='';
+}
+
+function openV(id){
+  if(stack.includes(id))return;
+  stack.push(id);
+  const el=$('#'+id);
+  el.style.transform='';
+  el.classList.add('open');
+  if(id==='np'){
+    resizeWave();
+    if(!A.paused)startWaveLoop();
+    setTimeout(()=>applyMarquee($('#np-title'),byId[cur]?.title||''),60);
+  }
+  history.pushState({v:id},'');
+}
+function closeV(){
+  if(fxOpen){closeFX();return;}
+  const id=stack[stack.length-1];
+  if(!id)return;
+  const el=$('#'+id);
+  el.style.transform='';
+  el.classList.remove('open');
+  stack.pop();
+  if(history.state&&history.state.v===id)history.back();
+}
+addEventListener('popstate',()=>{
+  if(fxOpen){closeFX();return;}
+  const id=stack.pop();
+  if(id){
+    const el=$('#'+id);
+    el.style.transform='';
+    el.classList.remove('open');
+  }
+});
+
+/* Mini oynatıcıyı yukarı kaydırarak Now Playing açma */
+(function bindMiniSwipe(){
+  const mini=$('#mini');
+  let sy=0,sx=0;
+  mini.addEventListener('touchstart',e=>{
+    if(e.target.closest('button,.pl'))return;
+    sy=e.touches[0].clientY;
+    sx=e.touches[0].clientX;
+  },{passive:true});
+  mini.addEventListener('touchmove',e=>{
+    if(!sy)return;
+    const dy=e.touches[0].clientY-sy;
+    const dx=Math.abs(e.touches[0].clientX-sx);
+    if(dy<-24&&Math.abs(dy)>dx){
+      sy=0;
+      if(cur)openV('np');
+    }
+  },{passive:true});
+  mini.addEventListener('touchend',()=>{sy=0});
+})();
+
+/* Now Playing üzerinde aşağı kapatma + sağdan sola FX açma */
+(function bindNPSwipes(){
+  const npEl=$('#np');
+  let sx=0,sy=0,dx=0,dy=0,mode=null;
+
+  npEl.addEventListener('touchstart',e=>{
+    if(fxOpen)return;
+    if(e.target.closest('#wave,.ctl,.bot,.eqbtn,.fxbtn'))return;
+    sx=e.touches[0].clientX;
+    sy=e.touches[0].clientY;
+    dx=0;dy=0;mode=null;
+  },{passive:true});
+
+  npEl.addEventListener('touchmove',e=>{
+    if(!sx&&!sy)return;
+    const cx=e.touches[0].clientX-sx;
+    const cy=e.touches[0].clientY-sy;
+    if(!mode){
+      if(cy>10&&Math.abs(cy)>Math.abs(cx)*1.25){
+        mode='down';
+        npEl.classList.add('dragging');
+      }else if(cx<-12&&Math.abs(cx)>Math.abs(cy)*1.25){
+        mode='left';
+        npEl.classList.add('dragging');
+        const dr=$('#fxDrawer');
+        dr.classList.add('dragging','open');
+        dr.style.visibility='visible';
+      }
+    }
+    if(mode==='down'){
+      dy=Math.max(0,cy);
+      npEl.style.transform=`translateY(${dy}px)`;
+    }else if(mode==='left'){
+      const wBox=npEl.clientWidth||360;
+      dx=Math.max(-wBox,Math.min(0,cx));
+      const progOpen=Math.abs(dx)/wBox;
+      const dr=$('#fxDrawer');
+      dr.style.transform=`translateX(${(1-progOpen)*100}%)`;
+      npEl.style.transform=`translateX(${dx*0.28}px)`;
+    }
+  },{passive:true});
+
+  npEl.addEventListener('touchend',()=>{
+    if(!mode){sx=0;sy=0;return;}
+    npEl.classList.remove('dragging');
+    const wBox=npEl.clientWidth||360;
+    if(mode==='down'){
+      if(dy>95)closeV();
+      else npEl.style.transform='';
+    }else if(mode==='left'){
+      const dr=$('#fxDrawer');
+      dr.classList.remove('dragging');
+      if(Math.abs(dx)>wBox*0.24){
+        dr.style.visibility='';
+        openFX();
+      }else{
+        dr.style.transform='';
+        dr.style.visibility='';
+        dr.classList.remove('open');
+        npEl.style.transform='';
+      }
+    }
+    sx=0;sy=0;dx=0;dy=0;mode=null;
+  });
+})();
+
+/* FX çekmecesini sağa kaydırarak kapatma */
+(function bindFXDrawerSwipe(){
+  const dr=$('#fxDrawer');
+  let sx=0,sy=0,dx=0,tracking=false;
+  dr.addEventListener('touchstart',e=>{
+    if(e.target.closest('.knob,.sw,.fx-num,.fxd-rst,.fxd-back'))return;
+    sx=e.touches[0].clientX;
+    sy=e.touches[0].clientY;
+    dx=0;tracking=true;
+  },{passive:true});
+  dr.addEventListener('touchmove',e=>{
+    if(!tracking)return;
+    const cx=e.touches[0].clientX-sx;
+    const cy=Math.abs(e.touches[0].clientY-sy);
+    if(cx>10&&cx>cy){
+      dx=cx;
+      dr.classList.add('dragging');
+      dr.style.transform=`translateX(${dx}px)`;
+    }
+  },{passive:true});
+  dr.addEventListener('touchend',()=>{
+    if(!tracking)return;
+    tracking=false;
+    dr.classList.remove('dragging');
+    if(dx>80)closeFX();
+    else dr.style.transform='';
+    dx=0;
+  });
+})();
+
+/* Ekolayzer ekranını aşağı kaydırarak kapatma */
+function bindDownSwipe(elId,ignoreSel){
+  const el=$('#'+elId);
+  let sy=0,sx=0,dy=0,tracking=false;
+  el.addEventListener('touchstart',e=>{
+    if(ignoreSel&&e.target.closest(ignoreSel))return;
+    const scroller=el.querySelector('.eqs');
+    if(scroller&&scroller.contains(e.target)&&scroller.scrollTop>2)return;
+    sy=e.touches[0].clientY;
+    sx=e.touches[0].clientX;
+    dy=0;
+    tracking=true;
+  },{passive:true});
+  el.addEventListener('touchmove',e=>{
+    if(!tracking)return;
+    const curY=e.touches[0].clientY-sy;
+    const curX=Math.abs(e.touches[0].clientX-sx);
+    if(curY>8&&curY>curX){
+      dy=curY;
+      el.classList.add('dragging');
+      el.style.transform=`translateY(${dy}px)`;
+    }
+  },{passive:true});
+  el.addEventListener('touchend',()=>{
+    if(!tracking)return;
+    tracking=false;
+    el.classList.remove('dragging');
+    if(dy>95){
+      closeV();
+    }else{
+      el.style.transform='';
+    }
+    dy=0;
+  });
+}
+bindDownSwipe('eq','.trk,.pres,.sw,.pl');
+
+/* ekolayzer arayüzü */
+function buildEQ(){
+  $('#bands').innerHTML=FREQ.map((f,i)=>`<div class="band" data-i="${i}"><span class="gv"></span><div class="trk"><div class="fl"></div></div><span>${f}</span></div>`).join('');
+  $('#pres').innerHTML=Object.entries(PRE).map(([n,[i]])=>`<button class="pre" data-a="pre" data-n="${n}">${ic(i)}${n}</button>`).join('');
+  $$('.band').forEach(b=>{const i=+b.dataset.i,t=b.querySelector('.trk');
+    const set=e=>{const r=t.getBoundingClientRect();let g=Math.round((.5-(e.clientY-r.top)/r.height)*24);g=Math.max(-12,Math.min(12,g));
+      if(g!==S.gains[i]){S.gains[i]=g;S.preset='Özel';S.custom=S.gains.slice();applyEQ();paintEQ();save()}};
+    t.onpointerdown=e=>{t.setPointerCapture(e.pointerId);set(e);t.onpointermove=set};t.onpointerup=t.onpointercancel=()=>t.onpointermove=null});
+  paintEQ();
+}
+function paintEQ(){
+  $$('.band').forEach((b,i)=>{const g=S.gains[i],c=75,y=c-g*c/12,f=b.querySelector('.fl');
+    f.style.top=Math.min(y,c)-5+'px';f.style.height=Math.abs(y-c)+10+'px';b.querySelector('.gv').textContent=(g>0?'+':'')+g});
+  $$('.pre').forEach(p=>p.classList.toggle('sel',p.dataset.n===S.preset));
+  $('#eqsw').classList.toggle('on',S.eqOn);$('#eq').classList.toggle('off',!S.eqOn);ui();
+}
+
+/* uyku zamanlayıcısı */
+let sleepTimer=null,sleepEnd=0,sleepMins=0;
+function setSleep(mins){
+  clearTimeout(sleepTimer);
+  sleepTimer=null;sleepEnd=0;sleepMins=mins;
+  if(mins>0){
+    sleepEnd=Date.now()+mins*60000;
+    sleepTimer=setTimeout(()=>{
+      A.pause();
+      sleepTimer=null;sleepEnd=0;sleepMins=0;
+      toast('Uyku zamanlayıcısı: Müzik durduruldu');
+    },mins*60000);
+    toast(`Uyku modu: ${mins} dk ayarlandı`);
+  }else{
+    toast('Uyku modu kapatıldı');
+  }
+}
+
+/* sheet, toast */
+const sheet=h=>{$('#sh').innerHTML=h;$('#sheet').classList.add('open')},closeSheet=()=>$('#sheet').classList.remove('open');
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)};
+
+/* şarkı ekle */
+async function addFiles(fs){
+  let n=0;
+  for(const f of fs){
+    if(!/^audio\//.test(f.type)&&!/\.(mp3|wav|m4a|aac|ogg|flac|opus)$/i.test(f.name))continue;
+    if(L.some(x=>x.fname===f.name&&x.size===f.size))continue;
+    const m=/\.mp3$/i.test(f.name)?await id3(f):{};
+    const r={id:crypto.randomUUID(),fname:f.name,size:f.size,blob:f,title:m.title||f.name.replace(/\.[^.]+$/,''),artist:m.artist||'Bilinmeyen sanatçı',album:m.album||'',cover:m.cover||null,dur:await dura(f),added:Date.now()+n};
+    await put(r);L.push(r);byId[r.id]=r;n++;refresh(n===1);
+  }
+  toast(n?`${n} şarkı eklendi`:'Yeni ses dosyası bulunamadı');
+}
+$('#fi').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();addFiles([...e.dataTransfer.files])});
+
+/* eylemler */
+const cs=()=>byId[cur];
+const A_={
+  tab(el){
+    activeTab=el.dataset.t;
+    $$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===activeTab));
+    const q=$('#q');
+    if(activeTab==='yt'){
+      q.classList.add('show');
+      q.placeholder='YouTube’da şarkı veya sanatçı ara...';
+      q.focus();
+      renderYT();
+    }else{
+      q.placeholder='Şarkı veya sanatçı ara';
+      refresh();
+    }
+  },
+  search(){
+    const q=$('#q');
+    if(activeTab==='yt'){q.classList.add('show');q.focus();return;}
+    q.classList.toggle('show');
+    if(q.classList.contains('show'))q.focus();
+    else{q.value='';query='';refresh();}
+  },
+  sort(){
+    if(activeTab==='yt'){toast('Sıralama sadece kitaplıkta çalışır');return;}
+    const o=['added','title','artist'];S.sort=o[(o.indexOf(S.sort)+1)%3];save();
+    toast('Sıralama: '+({added:'eklenme tarihi',title:'ad',artist:'sanatçı'})[S.sort]);refresh(1);
+  },
+  add(){$('#fi').click()},
+  row(el){play(el.dataset.id)},
+  openNP(){if(cur)openV('np')},
+  closeNP(){closeFX();closeV()},
+  openEQ(){closeFX();openV('eq')},
+  closeEQ:closeV,
+  toggleFX(){fxOpen?closeFX():openFX()},
+  closeFX,
+  pp:toggle,prev,next:()=>next(),
+  rep(){S.repeat=(S.repeat+1)%3;save();ui();toast(['Tekrar kapalı','Liste tekrarlanıyor','Şarkı tekrarlanıyor'][S.repeat])},
+  eqtog(){S.eqOn=!S.eqOn;applyEQ();save();paintEQ()},
+  pre(el){const n=el.dataset.n;S.preset=n;S.gains=(n==='Özel'?S.custom:PRE[n][1]).slice();applyEQ();save();paintEQ()},
+  closeSheet(el,e){if(e.target.id==='sheet')closeSheet()},
+  slp(el){const m=+el.dataset.m;setSleep(m);closeSheet()},
+  saveApi(){
+    const v=($('#apiUrlIn')?.value||'').trim().replace(/\/$/,'');
+    if(!v){toast('Geçerli bir adres gir');return;}
+    S.apiUrl=v;save();closeSheet();toast('Sunucu adresi kaydedildi');
+  },
+  async delCur(){
+    const s=cs();if(!s||s.isYT||!confirm(`"${s.title}" silinsin mi?`))return;closeSheet();
+    A.pause();A.removeAttribute('src');await del(s.id);L=L.filter(x=>x!==s);delete byId[s.id];cur=null;S.last=null;save();
+    closeFX();if(stack.includes('eq'))closeV();if(stack.includes('np'))setTimeout(closeV,50);ui();refresh();toast('Şarkı silindi');
+  },
+  async set(){
+    const mb=(L.reduce((a,s)=>a+s.size,0)/1048576).toFixed(1);
+    const rem=sleepEnd?Math.max(1,Math.ceil((sleepEnd-Date.now())/60000)):0;
+    const opts=[5,10,15,20,30,60];
+    sheet(`
+      <h3>Ayarlar</h3>
+      <h4>${ic('globe')} YouTube Sunucu Adresi</h4>
+      <div class="api-row">
+        <input class="api-in" id="apiUrlIn" type="url" value="${esc(S.apiUrl)}" placeholder="https://kd-proxy.onrender.com">
+        <button class="api-save" data-a="saveApi">Kaydet</button>
+      </div>
+      <h4>${ic('clock')} Uyku Modu ${rem?`(${rem} dk kaldı)`:''}</h4>
+      <div class="sleep-grid">
+        ${opts.map(m=>`<button class="slp-btn${sleepMins===m&&sleepEnd?' on':''}" data-a="slp" data-m="${m}">${m} dk</button>`).join('')}
+        ${sleepEnd?`<button class="slp-btn" data-a="slp" data-m="0" style="grid-column:span 3;color:#f87171">Uyku Modunu Kapat</button>`:''}
+      </div>
+      <button class="it" data-a="add2">${ic('plus')}Müzik ekle</button>
+      ${cur&&!byId[cur]?.isYT?`<button class="it dg" data-a="delCur">${ic('trash')}Çalan şarkıyı sil</button>`:''}
+      <button class="it dg" data-a="clear">${ic('trash')}Kitaplığı temizle</button>
+      <small>${L.length} yerel şarkı · ${mb} MB · KD Player</small>
+    `);
+  },
+  add2(){closeSheet();$('#fi').click()},
+  async clear(){if(!L.length||!confirm('Tüm şarkılar kitaplıktan silinsin mi?'))return;closeSheet();A.pause();A.removeAttribute('src');
+    await tx('readwrite',s=>s.clear());L=[];byId={};cur=null;S.last=null;save();closeFX();if(stack.includes('eq'))closeV();if(stack.includes('np'))setTimeout(closeV,50);ui();refresh();toast('Kitaplık temizlendi')}
+};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el&&A_[el.dataset.a])A_[el.dataset.a](el,e)});
+
+$('#q').oninput=e=>{
+  query=e.target.value.trim().toLowerCase();
+  if(activeTab==='local'){refresh();return;}
+  clearTimeout(ytTimer);
+  if(!query){ytList=[];renderYT();return;}
+  ytTimer=setTimeout(async()=>{
+    $('#list').innerHTML=`<div class="empty"><h3>YouTube’da aranıyor...</h3><p>Sunucu uykudaysa ilk arama ~50 sn sürebilir.</p></div>`;
+    try{
+      const r=await fetch(`${apiBase()}/api/search?q=${encodeURIComponent(e.target.value.trim())}`);
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      ytList=await r.json();
+      ytList.forEach(s=>byId[s.id]=s);
+      renderYT();
+    }catch(err){
+      $('#list').innerHTML=`<div class="empty"><h3>Sunucuya bağlanılamadı</h3><p>${esc(S.apiUrl)} çalışıyor mu kontrol et veya Ayarlar’dan adresi güncelle.</p></div>`;
+    }
+  },450);
+};
+
+/* başlat */
+(async()=>{
+  resizeWave();
+  buildFX();
+  buildEQ();
+  L=await tx('readonly',s=>s.getAll());L.forEach(s=>byId[s.id]=s);
+  refresh(1);
+  if(S.last&&byId[S.last]){
+    cur=S.last;
+    const s=byId[cur];url=URL.createObjectURL(s.blob);A.src=url;
+    applyFX();
+    ui();peaks(s);
+  }else{
+    ui();
+  }
+  drawWaveFrame(performance.now());
+  if(navigator.storage?.persist)navigator.storage.persist();
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>

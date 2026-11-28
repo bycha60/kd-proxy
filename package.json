@@ -1,0 +1,17 @@
+{
+  "name": "kd-proxy",
+  "version": "2.0.0",
+  "private": true,
+  "description": "KD Player YouTube ses proxy sunucusu",
+  "main": "server.js",
+  "scripts": {
+    "postinstall": "node scripts/install-ytdlp.js",
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0"
+  }
+}

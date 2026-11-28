@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: kd-proxy
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: CACHE_MB
+        value: "400"
